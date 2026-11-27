@@ -3,7 +3,7 @@ function circuits = knownCircuits()
 %
 %   circuits = knownCircuits()
 %
-%   Each entry describes one CSV in test_circuits/known/ and holds:
+%   Each entry describes one CSV in tests/circuits/known/ and holds:
 %     id, file, title, level, about   what the circuit is
 %     h, time                         runSolver step and end time
 %     ref                             the solver inputs, stamped BY HAND
@@ -21,7 +21,7 @@ function circuits = knownCircuits()
 %   Values are scaled so every time constant is 1 s (for example
 %   1 kOhm with 1 mF). That keeps the step sizes exact binary fractions.
 %
-%   See test_circuits/known/README.md for the schematics and the maths.
+%   See tests/circuits/known/README.md for the schematics and the maths.
 
 e = @(t) exp(-t);
 z3 = zeros(3, 1);

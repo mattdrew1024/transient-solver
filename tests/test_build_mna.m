@@ -7,7 +7,7 @@ function results = test_build_mna()
 %   results = test_build_mna()
 %
 %   For each of the four testRun circuits (Paths 0-3) this
-%     1. builds the solver inputs from test_circuits/lasha_pathK.csv,
+%     1. builds the solver inputs from tests/circuits/lasha/lasha_pathK.csv,
 %     2. compares them, entry by entry, with the matrices Lasha typed by
 %        hand in testRun.mlx (functions are compared by evaluating them),
 %     3. runs runSolver on both sets of inputs and compares x(t) and M(t).
@@ -20,7 +20,7 @@ time = 10;
 rows = cell(0, 4);
 
 for k = 0:3
-    file = fullfile(here, 'test_circuits', sprintf('lasha_path%d.csv', k));
+    file = fullfile(here, 'circuits', 'lasha', sprintf('lasha_path%d.csv', k));
     mna = build_mna(file);
     ref = lashaReference(k);
     problems = compareMnaInputs(mna, ref, tol);
@@ -63,8 +63,8 @@ end
 flips = {0, 'R2', '', ''; 3, 'NL1', '-(v.^2)', '-2*v'; 3, 'C1', '', ''};
 for f = 1:size(flips, 1)
     k = flips{f, 1};
-    T = readtable(fullfile(here, 'test_circuits', sprintf('lasha_path%d.csv', k)), ...
-        setvartype(detectImportOptions(fullfile(here, 'test_circuits', ...
+    T = readtable(fullfile(here, 'circuits', 'lasha', sprintf('lasha_path%d.csv', k)), ...
+        setvartype(detectImportOptions(fullfile(here, 'circuits', 'lasha', ...
         sprintf('lasha_path%d.csv', k)), 'FileType', 'text'), 'string'));
     r = find(T.Designator == flips{f, 2});
     [T.NodePos(r), T.NodeNeg(r)] = deal(T.NodeNeg(r), T.NodePos(r));

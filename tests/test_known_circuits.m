@@ -11,7 +11,7 @@ function results = test_known_circuits(which)
 %   A circuit that needs an initial state (IC) is only solved once
 %   runSolver accepts x0 as a 12th input; until then step 2 is skipped.
 %
-%   Needs build_mna and runSolver on the path (open transient-solver.prj).
+%   Needs build_mna, solveCircuit and runSolver on the path (open transient-solver.prj).
 
 circuits = knownCircuits();
 if nargin >= 1 && ~isempty(which)
@@ -22,7 +22,7 @@ solverTakesX0 = nargin('runSolver') >= 12;
 rows = cell(0, 6);
 
 for c = circuits
-    file = fullfile(here, 'test_circuits', 'known', c.file);
+    file = fullfile(here, 'circuits', 'known', c.file);
     label = sprintf('%02d %s', c.id, c.title);
 
     % ---- 1. stamping
@@ -70,23 +70,16 @@ end
 
 % ======================================================================
 
-function [x, M, t, err] = solve(mna, c, takesX0)
+function [x, M, t, err] = solve(mna, c, ~)
+% Solve through solveCircuit, the same wrapper main and runCircuit use.
+% It passes x0 to runSolver once runSolver accepts it, and drops the last
+% two time points that runSolver leaves unset on Paths 2 and 3.
 x = []; M = {}; t = []; err = "";
-before = findall(0, 'Type', 'figure');
 try
-    if takesX0
-        evalc(['[~, ~, x, M, t] = runSolver(mna.C, mna.dCxdp, mna.G, mna.dGxdp, ', ...
-               'mna.F, mna.dFdx, mna.B, mna.lnth, c.h, c.time, mna.path, mna.x0);']);
-    else
-        % evalc hides the debugging output numaricalDerivitive prints
-        evalc(['[~, ~, x, M, t] = runSolver(mna.C, mna.dCxdp, mna.G, mna.dGxdp, ', ...
-               'mna.F, mna.dFdx, mna.B, mna.lnth, c.h, c.time, mna.path);']);
-    end
+    [t, x, M] = solveCircuit(mna, struct('h', c.h, 'time', c.time));
 catch ME
     err = string(ME.message);
 end
-figsNow = findall(0, 'Type', 'figure');
-close(figsNow(~arrayfun(@(f) any(f == before), figsNow)));
 end
 
 function [status, note] = checkResponse(x, t, c)

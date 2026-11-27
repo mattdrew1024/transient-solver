@@ -6,14 +6,14 @@ Each one has an answer you can work out by hand. That lets one test check both h
 1. **Stamping:** `build_mna(csv)` must give exactly the matrices below. They were stamped by hand, the same way Lasha typed the Path 0–3 inputs in `testRun.mlx`.
 2. **Solving:** `runSolver` must reproduce the known response x(t), and the known sensitivities dx/dp where there are any.
 
-Run all of them with the project open:
+`main('test')` runs them together with every other saved test. To run only these, with the project open:
 
 ```matlab
 results = test_known_circuits();      % all ten
 results = test_known_circuits(4:7);   % only some
 ```
 
-The hand-stamped matrices and known answers live in `stamping/knownCircuits.m`. This file explains them.
+The hand-stamped matrices and known answers live in `tests/knownCircuits.m`. This file explains them.
 
 ## Conventions
 

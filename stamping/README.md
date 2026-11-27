@@ -10,7 +10,7 @@ mna = build_mna('my_circuit.csv');          % or build_mna(T) with a table
     mna.F, mna.dFdx, mna.B, mna.lnth, h, time, mna.path);
 ```
 
-Two tests check it:
+Two tests check it (both run as part of `main('test')`):
 
 - `test_build_mna` compares it against the four hand-built circuits in
   `testRun.mlx`.
@@ -18,7 +18,7 @@ Two tests check it:
   up to a diode-clamped RC circuit. For each one it checks that the stamps
   match a hand-stamped reference, and that the solver's x(t) and dx/dp
   match the known answer. The circuits, their matrices and the maths are
-  in `test_circuits/known/README.md`.
+  in `tests/circuits/known/README.md`.
 
 ## Input: the circuit CSV
 
@@ -61,7 +61,7 @@ Rules:
 | `NL` | Nonlinear two-terminal part (diode, nonlinear resistor) | Current `Expression(v)` flows from NodePos to NodeNeg through the part, v = v(NodePos) − v(NodeNeg). A diode is `1e-14*(exp(v/0.02585)-1)` with Derivative `1e-14/0.02585*exp(v/0.02585)` |
 | `IC` | Starting node voltage | `NodePos` = the node, `Value` = its voltage at t = 0. Wins over part ICs |
 
-Example: Lasha's Path 3 circuit (`test_circuits/lasha_path3.csv`):
+Example: Lasha's Path 3 circuit (`tests/circuits/lasha/lasha_path3.csv`):
 
 ```csv
 Designator,Type,NodePos,NodeNeg,Value,Waveform,Amplitude,Frequency,Phase,IC,Sensitivity,Expression,Derivative
