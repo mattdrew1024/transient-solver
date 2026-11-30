@@ -125,17 +125,21 @@ s = strtrim(s);
 end
 
 function labels = paramLabels(mna, T)
-% 1/R1 for a resistor (p = g), C1 for a capacitor, 1/L1 for an inductor.
+% The parameter each M{k} is taken with respect to: "1/R1" for a resistor
+% (p = g = 1/R), "C1" for a capacitor (p = C). For an inductor it depends
+% on the stamper: stamping/build_mna still uses p = L ("L1"); the workflow
+% doc's p = 1/L is used when the stamper sets mna.inductorParam = "1/L".
+% showResults relies on these labels to convert to "per 1% change".
+inductorReciprocal = isfield(mna, 'inductorParam') && strcmp(mna.inductorParam, '1/L');
 labels = cell(1, numel(mna.params));
 for k = 1:numel(mna.params)
     d = string(mna.params{k});
     type = upper(T.Type(T.Designator == d));
     if isempty(type), type = ""; end
-    switch type(1)
-        case {"R", "L"}
-            labels{k} = char("1/" + d);
-        otherwise
-            labels{k} = char(d);
+    if type(1) == "R" || (type(1) == "L" && inductorReciprocal)
+        labels{k} = char("1/" + d);
+    else
+        labels{k} = char(d);
     end
 end
 end
