@@ -12,7 +12,7 @@ if nargin < 1
     keepModels = false;
 end
 here = fileparts(mfilename('fullpath'));
-addpath(fullfile(here, '..', 'gui'));
+addpath(fullfile(here, '..'));
 outRoot = fullfile(tempdir, 'circuit_inspector_tests');
 
 % variant, expected classification, extra check, needs ee_lib
@@ -132,9 +132,9 @@ designator = terminal(1:end - 1);
 row = strcmp(nl.Designator, designator);
 expectTrue(nnz(row) == 1, sprintf('exactly one netlist row for %s', designator));
 if terminal(end) == '+'
-    node = nl.PositiveNode{row};
+   node = nl.NodePos{row};
 else
-    node = nl.NegativeNode{row};
+  node = nl.NodeNeg{row};
 end
 expectTrue(~strcmp(node, '?'), sprintf('%s to be connected', terminal));
 end
