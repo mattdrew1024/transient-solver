@@ -11,7 +11,7 @@ function results = test_known_circuits(which)
 %   A circuit that needs an initial state (IC) is only solved once
 %   runSolver accepts x0 as a 12th input; until then step 2 is skipped.
 %
-%   Needs build_mna, solveCircuit and runSolver on the path (open transient-solver.prj).
+%   Needs build_mna, solveMna and runSolver on the path (open transient-solver.prj).
 
 circuits = knownCircuits();
 if nargin >= 1 && ~isempty(which)
@@ -71,12 +71,12 @@ end
 % ======================================================================
 
 function [x, M, t, err] = solve(mna, c, ~)
-% Solve through solveCircuit, the same wrapper main and runCircuit use.
+% Solve through solveMna, the same wrapper main and runCircuit use.
 % It passes x0 to runSolver once runSolver accepts it, and drops the last
 % two time points that runSolver leaves unset on Paths 2 and 3.
 x = []; M = {}; t = []; err = "";
 try
-    [t, x, M] = solveCircuit(mna, struct('h', c.h, 'time', c.time));
+    [t, x, M] = solveMna(mna, struct('h', c.h, 'time', c.time));
 catch ME
     err = string(ME.message);
 end

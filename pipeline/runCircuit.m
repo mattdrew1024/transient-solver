@@ -58,7 +58,7 @@ try
     results.stage = 'solve';
     [h, time, notes] = chooseTimeStep(mna, T, opt.h, opt.time);
     results.messages = [results.messages, notes];
-    [t, x, M, info] = solveCircuit(mna, struct('h', h, 'time', time));
+    [t, x, M, info] = solveMna(mna, struct('h', h, 'time', time));
     results.messages = [results.messages, info.messages];
     results.options.h = info.h;
     results.options.time = info.time;

@@ -26,7 +26,7 @@ The results appear as plots, and as the variable `results` in the workspace.
 main ──> CircuitInspectorApp (gui/)        pick and inspect a .slx model
      └─> runCircuit (pipeline/)            circuit table -> results; never opens a window
            ├─ build_mna (stamping/)        circuit table -> mna struct      [integration]
-           └─ solveCircuit (pipeline/)     mna -> t, x, M (calls runSolver) [math]
+           └─ solveMna (pipeline/)         mna -> t, x, M (calls runSolver) [math]
      └─> showResults (pipeline/)           labelled plots and a printed summary
 ```
 
@@ -34,7 +34,7 @@ main ──> CircuitInspectorApp (gui/)        pick and inspect a .slx model
 | --- | --- |
 | `gui/` | Circuit Inspector app; writes the circuit CSV (see `gui/README.md`) |
 | `stamping/` | `build_mna` and the CSV format spec (`stamping/README.md`) |
-| `pipeline/` | `runCircuit`, `solveCircuit`, `showResults` |
+| `pipeline/` | `runCircuit`, `solveMna`, `showResults` |
 | `+solver/` | the math team's solvers |
 | `tests/` | `runAllTests`, saved test circuits (`tests/circuits/`) and baselines (`tests/golden_reference/`) |
 

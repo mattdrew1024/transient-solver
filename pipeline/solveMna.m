@@ -1,7 +1,7 @@
-function [t, x, M, info] = solveCircuit(mna, options)
-%SOLVECIRCUIT  The one place the rest of the project calls the math team's solver.
+function [t, x, M, info] = solveMna(mna, options)
+%SOLVEMNA  The one place the rest of the project calls the math team's solver.
 %
-%   [t, x, M, info] = solveCircuit(mna, struct('h', h, 'time', time))
+%   [t, x, M, info] = solveMna(mna, struct('h', h, 'time', time))
 %
 %   Owned by the math team (workflow doc, section 3). When Lasha's and
 %   Evan's solvers are merged or swapped, only this file changes; main,
@@ -55,7 +55,7 @@ try
 catch ME
     if isempty(x)
         if contains(ME.message, 'Limits') || contains(ME.identifier, 'lim', 'IgnoreCase', true)
-            error('solveCircuit:solverPlot', ['runSolver solved the circuit but then failed ' ...
+            error('solveMna:solverPlot', ['runSolver solved the circuit but then failed ' ...
                 'while drawing its own plots (every curve is flat): %s'], ME.message);
         end
         rethrow(ME);
@@ -81,7 +81,7 @@ function [h, nudged] = exactStep(h, time)
 nudged = false;
 N = round(time/h);
 if N < 1
-    error('solveCircuit:badStep', 'h (%g s) is longer than the end time (%g s).', h, time);
+    error('solveMna:badStep', 'h (%g s) is longer than the end time (%g s).', h, time);
 end
 if time/h == N
     return
@@ -93,7 +93,7 @@ for k = [N, N + 1, N - 1, N + 2, N - 2, N + 3, N - 3]
         return
     end
 end
-error('solveCircuit:badStep', ['Could not find a step near h = %g s that divides ' ...
+error('solveMna:badStep', ['Could not find a step near h = %g s that divides ' ...
     'time = %g s exactly. Choose h so that time/h is a whole number.'], h, time);
 end
 
