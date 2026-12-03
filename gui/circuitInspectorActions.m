@@ -1,8 +1,10 @@
-function circuitInspectorActions(action, app)
+function circuitInspectorActions(action, app, varargin)
 %CIRCUITINSPECTORACTIONS  Behavior behind the CircuitInspectorApp buttons.
 %
 %   circuitInspectorActions(action, app)
 %     action: 'startup' | 'select' | 'inspect' | 'export' | 'opendiagram'
+%   circuitInspectorActions('error', app, ME, title)
+%     shows an error the way every other action does (used by simulationActions)
 %     app:    the running CircuitInspectorApp
 %
 %   The App Designer callbacks are one-liners that call this function, so
@@ -32,6 +34,8 @@ try
             exportCsv(app);
         case 'opendiagram'
             openInSimulink(app);
+        case 'error'
+            showError(app, varargin{:});
         otherwise
             error('circuitInspectorActions:unknownAction', 'Unknown action "%s".', char(action));
     end
@@ -52,10 +56,14 @@ setResult(app, 'Result: not inspected yet', [0.3 0.3 0.3]);
 clearTables(app);
 ensureDiagramTab(app);
 clearDiagram(app, 'Select a model to see its diagram here.');
+simulationActions('setup', app);
+app.NetlistTable.CellEditCallback = ...
+    @(~, ~) simulationActions('refresh', app);
 
 msgs = {'1. Select Model: choose your Simulink/Simscape model (.slx or .mdl).'
     '2. Inspect: list components, ports, nets and the netlist, and check linearity.'
-    '3. Export CSV: save the Netlist tab as one circuit CSV for the solver.'};
+    '3. Export CSV: save the Netlist tab as one circuit CSV for the solver.'
+    '4. Simulate tab: enter a time step and stop time, then Run (uses the Netlist tab as it is now).'};
 if exist('inspectCircuit', 'file') ~= 2
     msgs{end + 1} = ['WARNING: inspectCircuit.m is not on the MATLAB path. ' ...
         'Run addpath(''<repo>/gui'') before inspecting.'];
@@ -111,6 +119,7 @@ closeDialog(d);
 app.Report = report;
 showReport(app);
 app.ExportButton.Enable = 'on';
+simulationActions('refresh', app);
 end
 
 function exportCsv(app)
@@ -211,6 +220,7 @@ app.PortsTable.Data = table();
 app.NetsTable.Data = table();
 app.NetlistTable.Data = table();
 app.WarningsTable.Data = table();
+simulationActions('reset', app);
 end
 
 % ---- Diagram tab ------------------------------------------------------
