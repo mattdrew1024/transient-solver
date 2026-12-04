@@ -1,5 +1,5 @@
 function results = runCircuit(circuit, varargin)
-%RUNCIRCUIT  Circuit -> build_mna -> solver -> results. Never opens a window.
+%RUNCIRCUIT  Circuit -> solver.build_mna -> runSolver -> results.
 %
 %   results = runCircuit('my_circuit.csv')
 %   results = runCircuit(T)                  % a circuit table, e.g. the GUI's Netlist tab
@@ -12,7 +12,12 @@ function results = runCircuit(circuit, varargin)
 %     h        time step in s. Default: chosen from the circuit's time constants.
 %     time     end time in s (the start is always 0). Default: chosen the same way.
 %     stamper  function that turns a circuit table into the mna struct.
-%              Default @build_mna (the integration team's function).
+%              Default @solver.build_mna (the Integration team's function).
+%
+%   The solve step calls Lasha's runSolver directly, with no workarounds:
+%   whatever runSolver does (figures, printout, unset last time point, no
+%   x0) shows up here and in main('test'), so the tests track the math
+%   team's progress. x0 is passed once runSolver takes it as a 12th input.
 %
 %   results fields (workflow doc, section 4.4):
 %     ok        true if every step worked
@@ -32,7 +37,7 @@ p = inputParser;
 p.FunctionName = 'runCircuit';
 addParameter(p, 'h', [], @(v) isempty(v) || (isscalar(v) && v > 0));
 addParameter(p, 'time', [], @(v) isempty(v) || (isscalar(v) && v > 0));
-addParameter(p, 'stamper', @build_mna, @(f) isa(f, 'function_handle'));
+addParameter(p, 'stamper', @solver.build_mna, @(f) isa(f, 'function_handle'));
 parse(p, varargin{:});
 opt = p.Results;
 
@@ -50,18 +55,21 @@ try
     % ---- 2. stamp
     results.stage = 'stamp';
     mna = opt.stamper(T);
+    if ~isfield(mna, 'path')
+        mna.path = solverPath(mna);
+    end
     results.mna = mna;
-    results.names = mna.names;
+    results.names = reshape(cellstr(string(mna.names)), 1, []);
     results.params = paramLabels(mna, T);
 
     % ---- 3. choose h and time if not given, then solve
     results.stage = 'solve';
     [h, time, notes] = chooseTimeStep(mna, T, opt.h, opt.time);
     results.messages = [results.messages, notes];
-    [t, x, M, info] = solveMna(mna, struct('h', h, 'time', time));
-    results.messages = [results.messages, info.messages];
-    results.options.h = info.h;
-    results.options.time = info.time;
+    [t, x, M, notes] = callRunSolver(mna, h, time);
+    results.messages = [results.messages, notes];
+    results.options.h = h;
+    results.options.time = time;
     results.t = t;
     results.x = x;
     results.M = M;
@@ -76,61 +84,13 @@ end
 
 % ======================================================================
 
-function [T, source] = readCircuitTable(circuit)
-% A CSV file or a table in, a table with every column as text out.
-if istable(circuit)
-    T = circuit;
-    source = 'table';
-elseif ischar(circuit) || isstring(circuit)
-    file = char(circuit);
-    if ~isfile(file)
-        error('runCircuit:noFile', 'Circuit file not found: %s', file);
-    end
-    opts = detectImportOptions(file, 'FileType', 'text', 'Delimiter', ',');
-    opts = setvartype(opts, 'string');   % read everything as text: no type guessing
-    T = readtable(file, opts);
-    source = file;
-else
-    error('runCircuit:badInput', 'Give a circuit CSV file name or a circuit table.');
-end
-% The GUI's table holds char cells; edited cells may hold numbers or []. Make
-% every column a string column, with empty cells as "".
-for v = string(T.Properties.VariableNames)
-    T.(v) = toText(T.(v));
-end
-end
-
-function s = toText(col)
-if iscell(col)
-    s = strings(size(col));
-    for k = 1:numel(col)
-        c = col{k};
-        if isempty(c) || (isnumeric(c) && all(isnan(c)))
-            s(k) = "";
-        elseif isnumeric(c) || islogical(c)
-            s(k) = string(sprintf('%.15g', double(c)));
-        else
-            s(k) = string(c);
-        end
-    end
-elseif isnumeric(col) || islogical(col)
-    s = strings(size(col));
-    ok = ~isnan(double(col));
-    s(ok) = compose('%.15g', double(col(ok)));
-else
-    s = string(col);
-    s(ismissing(s)) = "";
-end
-s = strtrim(s);
-end
-
 function labels = paramLabels(mna, T)
 % The parameter each M{k} is taken with respect to: "1/R1" for a resistor
-% (p = g = 1/R), "C1" for a capacitor (p = C). For an inductor it depends
-% on the stamper: stamping/build_mna still uses p = L ("L1"); the workflow
-% doc's p = 1/L is used when the stamper sets mna.inductorParam = "1/L".
-% showResults relies on these labels to convert to "per 1% change".
-inductorReciprocal = isfield(mna, 'inductorParam') && strcmp(mna.inductorParam, '1/L');
+% (p = g = 1/R), "C1" for a capacitor (p = C) and "1/L1" for an inductor
+% (p = Y = 1/L, the team's rule). A stamper that uses p = L instead can set
+% mna.inductorParam = "L". showResults relies on these labels to convert
+% to "per 1% change".
+inductorReciprocal = ~(isfield(mna, 'inductorParam') && strcmp(mna.inductorParam, 'L'));
 labels = cell(1, numel(mna.params));
 for k = 1:numel(mna.params)
     d = string(mna.params{k});
@@ -142,6 +102,30 @@ for k = 1:numel(mna.params)
         labels{k} = char(d);
     end
 end
+end
+
+function [t, x, M, notes] = callRunSolver(mna, h, time)
+% Straight call to Lasha's runSolver. x0 is passed once it takes a 12th input.
+notes = {};
+if nargin('runSolver') >= 12
+    [~, ~, x, M, t] = runSolver(mna.C, mna.dCxdp, mna.G, mna.dGxdp, mna.F, ...
+        mna.dFdx, mna.B, mna.lnth, h, time, mna.path, mna.x0);
+else
+    if isfield(mna, 'x0') && any(mna.x0(:) ~= 0)
+        notes{end + 1} = ['The circuit has initial conditions, but runSolver has no x0 ' ...
+            'input yet, so it starts from x = 0.'];
+    end
+    [~, ~, x, M, t] = runSolver(mna.C, mna.dCxdp, mna.G, mna.dGxdp, mna.F, ...
+        mna.dFdx, mna.B, mna.lnth, h, time, mna.path);
+end
+end
+
+function path = solverPath(mna)
+% runSolver path when the stamper does not set one:
+% 0 linear DC, 1 nonlinear DC, 2 linear with C/L, 3 nonlinear with C/L.
+hasC = ~(isscalar(mna.C) && mna.C == 0) && any(mna.C(:) ~= 0);
+hasNL = iscell(mna.F) && ~isempty(mna.F);
+path = 2*hasC + hasNL;
 end
 
 function [h, time, notes] = chooseTimeStep(mna, T, h, time)

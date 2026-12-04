@@ -5,13 +5,16 @@ function results = test_known_circuits(which)
 %   results = test_known_circuits([1 4])   % only some, by id
 %
 %   For every circuit in knownCircuits():
-%     1. Stamp:     build_mna(csv) must equal the matrices stamped by hand.
+%     1. Stamp:     solver.build_mna(T) must equal the matrices stamped by hand.
 %     2. Response:  runSolver's x(t) must match the known circuit response.
 %     3. Sensitivity: runSolver's M(t) must match the known dx/dp.
 %   A circuit that needs an initial state (IC) is only solved once
 %   runSolver accepts x0 as a 12th input; until then step 2 is skipped.
 %
-%   Needs build_mna, solveMna and runSolver on the path (open transient-solver.prj).
+%   Needs solver.build_mna and runSolver on the path (open transient-solver.prj).
+%   The hand stamps in knownCircuits use p = L for inductors and put voltage
+%   source currents before inductor currents; a stamper with other
+%   conventions can fail the Stamp check and still solve correctly.
 
 circuits = knownCircuits();
 if nargin >= 1 && ~isempty(which)
@@ -27,11 +30,11 @@ for c = circuits
 
     % ---- 1. stamping
     try
-        mna = build_mna(file);
+        mna = solver.build_mna(readCircuitTable(file));
         problems = compareMnaInputs(mna, c.ref, 1e-9);
     catch ME
         mna = [];
-        problems = {['build_mna failed: ' ME.message]};
+        problems = {['solver.build_mna failed: ' ME.message]};
     end
     stampStatus = passFail(problems);
     stampNote = strjoin(problems, '; ');
@@ -44,7 +47,7 @@ for c = circuits
     elseif c.needsX0 && ~solverTakesX0
         respNote = "runSolver has no x0 input yet; this circuit starts from an IC";
     else
-        [x, M, t, err] = solve(mna, c, solverTakesX0);
+        [x, M, t, err] = solve(file, c);
         if strlength(err) > 0
             respStatus = "FAIL";
             respNote = "runSolver: " + err;
@@ -70,15 +73,13 @@ end
 
 % ======================================================================
 
-function [x, M, t, err] = solve(mna, c, ~)
-% Solve through solveMna, the same wrapper main and runCircuit use.
-% It passes x0 to runSolver once runSolver accepts it, and drops the last
-% two time points that runSolver leaves unset on Paths 2 and 3.
-x = []; M = {}; t = []; err = "";
-try
-    [t, x, M] = solveMna(mna, struct('h', c.h, 'time', c.time));
-catch ME
-    err = string(ME.message);
+function [x, M, t, err] = solve(file, c)
+% Solve through runCircuit, the same pipeline main and the GUI's Run panel use.
+r = runCircuit(file, 'h', c.h, 'time', c.time);
+close all
+x = r.x; M = r.M; t = r.t; err = "";
+if ~r.ok
+    err = string(r.error.message);
 end
 end
 

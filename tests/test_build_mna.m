@@ -1,5 +1,5 @@
 function results = test_build_mna()
-%TEST_BUILD_MNA  Check build_mna against Lasha's hand-built testRun.mlx inputs.
+%TEST_BUILD_MNA  Check solver.build_mna against Lasha's hand-built testRun.mlx inputs.
 %
 %   All four circuits use a constant 6 V source (testRun.mlx uses sin(t) in
 %   Paths 0 and 1; the references below swap in the constant source).
@@ -21,8 +21,13 @@ rows = cell(0, 4);
 
 for k = 0:3
     file = fullfile(here, 'circuits', 'lasha', sprintf('lasha_path%d.csv', k));
-    mna = build_mna(file);
     ref = lashaReference(k);
+    try
+        mna = solver.build_mna(readCircuitTable(file));
+    catch ME
+        rows(end + 1, :) = {k, "FAIL", NaN, ['solver.build_mna failed: ' ME.message]}; %#ok<AGROW>
+        continue
+    end
     problems = compareMnaInputs(mna, ref, tol);
 
     % Run Lasha's solver on his inputs and on ours. evalc hides the
@@ -32,7 +37,7 @@ for k = 0:3
         evalc(['[~, ~, xRef, MRef] = runSolver(ref.C, ref.dCxdp, ref.G, ref.dGxdp, ', ...
                'ref.F, ref.dFdx, ref.B, ref.lnth, h, time, ref.path);']);
         evalc(['[~, ~, xOur, MOur] = runSolver(mna.C, mna.dCxdp, mna.G, mna.dGxdp, ', ...
-               'mna.F, mna.dFdx, mna.B, mna.lnth, h, time, mna.path);']);
+               'mna.F, mna.dFdx, mna.B, mna.lnth, h, time, ref.path);']);
         dx = max(abs(xRef(:) - xOur(:)));
         dM = 0;
         for m = 1:numel(MRef)
@@ -55,7 +60,7 @@ for k = 0:3
         status = "FAIL";
         detail = strjoin(problems, '; ');
     end
-    rows(end + 1, :) = {k, status, mna.path, detail}; %#ok<AGROW>
+    rows(end + 1, :) = {k, status, pathOf(mna), detail}; %#ok<AGROW>
 end
 
 % Same circuits with parts wired backwards (NodePos = ground). This checks
@@ -72,18 +77,30 @@ for f = 1:size(flips, 1)
         T.Expression(r) = flips{f, 3};   % current now flows the other way
         T.Derivative(r) = flips{f, 4};
     end
-    mna = build_mna(T);
     ref = lashaReference(k);
+    try
+        mna = solver.build_mna(readCircuitTable(T));
+    catch ME
+        rows(end + 1, :) = {k, "FAIL", NaN, sprintf('%s wired backwards: solver.build_mna failed: %s', ...
+            flips{f, 2}, ME.message)}; %#ok<AGROW>
+        continue
+    end
     problems = compareMnaInputs(mna, ref, tol);
     status = "PASS";
     if ~isempty(problems), status = "FAIL"; end
-    rows(end + 1, :) = {k, status, mna.path, ...
+    rows(end + 1, :) = {k, status, pathOf(mna), ...
         sprintf('%s wired backwards: %s', flips{f, 2}, ...
         strjoin([{'inputs match'}, problems], '; '))}; %#ok<AGROW>
 end
 
 results = cell2table(rows, 'VariableNames', {'Path', 'Status', 'PathChosen', 'Detail'});
 disp(results)
+end
+
+
+function p = pathOf(mna)
+p = NaN;
+if isfield(mna, 'path'), p = mna.path; end
 end
 
 

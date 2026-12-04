@@ -4,7 +4,7 @@ function summary = runAllTests(varargin)
 %   summary = runAllTests()
 %   summary = runAllTests('UpdateBaselines', true)   % accept the current answers
 %
-%   1. Stamping vs Lasha:  build_mna against the four circuits typed by hand
+%   1. Stamping vs Lasha:  solver.build_mna against the four circuits typed by hand
 %                          in testRun.mlx (test_build_mna).
 %   2. Known circuits:     ten textbook circuits; stamps, x(t) and dx/dp are
 %                          checked against hand-worked answers

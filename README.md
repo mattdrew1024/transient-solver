@@ -24,17 +24,16 @@ The results appear as plots, and as the variable `results` in the workspace.
 
 ```
 main ──> CircuitInspectorApp (gui/)        pick and inspect a .slx model
-     └─> runCircuit (pipeline/)            circuit table -> results; never opens a window
-           ├─ build_mna (stamping/)        circuit table -> mna struct      [integration]
-           └─ solveMna (pipeline/)         mna -> t, x, M (calls runSolver) [math]
+     └─> runCircuit (pipeline/)            circuit table -> results
+           ├─ solver.build_mna (+solver/)  circuit table -> mna struct      [integration]
+           └─ runSolver (+solver/...)      mna -> t, x, M                   [math]
      └─> showResults (pipeline/)           labelled plots and a printed summary
 ```
 
 | Folder | What's in it |
 | --- | --- |
 | `gui/` | Circuit Inspector app; writes the circuit CSV (see `gui/README.md`) |
-| `stamping/` | `build_mna` and the CSV format spec (`stamping/README.md`) |
-| `pipeline/` | `runCircuit`, `solveMna`, `showResults` |
+| `pipeline/` | `runCircuit`, `readCircuitTable`, `showResults` |
 | `+solver/` | the math team's solvers |
 | `tests/` | `runAllTests`, saved test circuits (`tests/circuits/`) and baselines (`tests/golden_reference/`) |
 
@@ -42,7 +41,7 @@ main ──> CircuitInspectorApp (gui/)        pick and inspect a .slx model
 
 `main('test')` runs three suites:
 
-1. **Stamping vs Lasha:** `build_mna` against the four circuits in `testRun.mlx`.
+1. **Stamping vs Lasha:** `solver.build_mna` against the four circuits in `testRun.mlx`.
 2. **Known circuits:** ten textbook circuits with hand-worked answers (`tests/circuits/known/README.md`).
 3. **Baselines:** every CSV under `tests/` is re-solved and compared with its saved answer. Any change shows up as CHANGED.
 

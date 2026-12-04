@@ -1,5 +1,5 @@
 function problems = compareMnaInputs(mna, ref, tol)
-%COMPAREMNAINPUTS  Compare build_mna output with hand-stamped solver inputs.
+%COMPAREMNAINPUTS  Compare solver.build_mna output with hand-stamped solver inputs.
 %
 %   problems = compareMnaInputs(mna, ref, tol)
 %
@@ -19,7 +19,10 @@ n = ref.lnth(1);
 
 check(isequal(mna.lnth, ref.lnth), sprintf('lnth is [%s], expected [%s]', ...
     num2str(mna.lnth), num2str(ref.lnth)));
-check(mna.path == ref.path, sprintf('path is %d, expected %d', mna.path, ref.path));
+% path is optional: runCircuit works it out when the stamper does not set it.
+if isfield(mna, 'path')
+    check(mna.path == ref.path, sprintf('path is %d, expected %d', mna.path, ref.path));
+end
 if ~isequal(mna.lnth, ref.lnth), return, end
 
 check(max(abs(mna.G(:) - ref.G(:))) < tol, 'G differs');
@@ -29,8 +32,8 @@ if isfield(ref, 'x0') && ~isempty(ref.x0), x0 = ref.x0(:); end
 check(max(abs(mna.x0(:) - x0)) < tol, sprintf('x0 is [%s], expected [%s]', ...
     num2str(mna.x0(:).'), num2str(x0.')));
 if isfield(ref, 'names') && ~isempty(ref.names)
-    check(isequal(mna.names, ref.names), sprintf('names are {%s}, expected {%s}', ...
-        strjoin(mna.names, ', '), strjoin(ref.names, ', ')));
+    check(isequal(mna.names(:), ref.names(:)), sprintf('names are {%s}, expected {%s}', ...
+        strjoin(mna.names(:)', ', '), strjoin(ref.names(:)', ', ')));
 end
 
 % B: stamps, flags, and values at a few times
@@ -48,7 +51,7 @@ end
 
 % Sensitivity rows: stamps and node pairs
 for name = ["dGxdp", "dCxdp"]
-    ours = mna.(name);
+    ours = refRows(mna.(name), n, mna.lnth(2));
     theirs = refRows(ref.(name), n, ref.lnth(2));
     check(isequal(size(ours), size(theirs)), sprintf('%s has the wrong size', name));
     if isequal(size(ours), size(theirs))
@@ -65,6 +68,7 @@ end
 for name = ["F", "dFdx"]
     ours = mna.(name);
     theirs = ref.(name);
+    if ~iscell(ours), ours = cell(0, 3); end      % 0 means "no nonlinear parts"
     if ~iscell(theirs), theirs = cell(0, 3); end
     check(size(ours, 1) == size(theirs, 1), sprintf('%s has the wrong number of rows', name));
     if size(ours, 1) == size(theirs, 1)
@@ -102,7 +106,7 @@ M = M(:);
 end
 
 function rows = refRows(A, n, p)
-% testRun passes 0 for an unused dCxdp; treat that as p zero rows.
+% testRun (and a stamper) may pass 0 for an unused dCxdp; treat that as p zero rows.
 if iscell(A)
     rows = A;
 else
