@@ -1,0 +1,4 @@
+Designator,Type,NodePos,NodeNeg,Value,Waveform,Amplitude,Frequency,Phase,IC,Sensitivity,Expression,Derivative
+V1,V,n1,0,5,DC,,,,,,,
+R1,R,n1,n2,1000,,,,,,1,,
+C1,C,n2,0,1e-3,,,,,,1,,
