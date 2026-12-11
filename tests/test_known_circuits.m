@@ -5,23 +5,25 @@ function results = test_known_circuits(which)
 %   results = test_known_circuits([1 4])   % only some, by id
 %
 %   For every circuit in knownCircuits():
-%     1. Stamp:     solver.build_mna(T) must equal the matrices stamped by hand.
-%     2. Response:  runSolver's x(t) must match the known circuit response.
-%     3. Sensitivity: runSolver's M(t) must match the known dx/dp.
-%   A circuit that needs an initial state (IC) is only solved once
-%   runSolver accepts x0 as a 12th input; until then step 2 is skipped.
+%     1. Stamp:       solver.build_mna(T) must give the same q, f, b, C, G,
+%                     Sq, Sf and starting state as the matrices stamped by
+%                     hand (compareModelInputs).
+%     2. Response:    Evan's solver, through runCircuit, must give the known
+%                     circuit response x(t).
+%     3. Sensitivity: and the known dx/dp. The known answers are written for
+%                     p = 1/R; paramScale converts them when build_mna uses
+%                     p = R, so the test works with either choice.
 %
-%   Needs solver.build_mna and runSolver on the path (open transient-solver.prj).
-%   The hand stamps in knownCircuits use p = L for inductors and put voltage
-%   source currents before inductor currents; a stamper with other
-%   conventions can fail the Stamp check and still solve correctly.
+%   Needs solver.build_mna and Evan's solver (+solver/TADsens_Full_Direct_
+%   Solver_Explained) on the path: open transient-solver.prj. The hand
+%   stamps in knownCircuits use p = L for inductors and put voltage-source
+%   currents before inductor currents, the same as build_mna.
 
 circuits = knownCircuits();
 if nargin >= 1 && ~isempty(which)
     circuits = circuits(ismember([circuits.id], which));
 end
 here = fileparts(mfilename('fullpath'));
-solverTakesX0 = nargin('runSolver') >= 12;
 rows = cell(0, 6);
 
 for c = circuits
@@ -30,10 +32,13 @@ for c = circuits
 
     % ---- 1. stamping
     try
-        mna = solver.build_mna(readCircuitTable(file));
-        problems = compareMnaInputs(mna, c.ref, 1e-9);
+        T = readCircuitTable(file);
+        model = solver.build_mna(T);
+        scale = paramScale(model, T);
+        problems = compareModelInputs(model, c.ref, 1e-9, scale);
     catch ME
-        mna = [];
+        model = [];
+        scale = [];
         problems = {['solver.build_mna failed: ' ME.message]};
     end
     stampStatus = passFail(problems);
@@ -42,19 +47,17 @@ for c = circuits
     % ---- 2 and 3. solve and compare with the known response
     respStatus = "SKIP";  respNote = "";
     sensStatus = "SKIP";  sensNote = "";
-    if isempty(mna)
+    if isempty(model)
         respNote = "not stamped";
-    elseif c.needsX0 && ~solverTakesX0
-        respNote = "runSolver has no x0 input yet; this circuit starts from an IC";
     else
         [x, M, t, err] = solve(file, c);
         if strlength(err) > 0
             respStatus = "FAIL";
-            respNote = "runSolver: " + err;
+            respNote = "solver: " + err;
         else
             [respStatus, respNote] = checkResponse(x, t, c);
             if ~isempty(c.sens)
-                [sensStatus, sensNote] = checkSensitivity(M, t, c);
+                [sensStatus, sensNote] = checkSensitivity(M, t, c, scale);
             else
                 sensNote = "no sensitivity parameters";
             end
@@ -75,6 +78,7 @@ end
 
 function [x, M, t, err] = solve(file, c)
 % Solve through runCircuit, the same pipeline main and the GUI's Run panel use.
+% runCircuit picks Evan's solver because build_mna returns his model format.
 r = runCircuit(file, 'h', c.h, 'time', c.time);
 close all
 x = r.x; M = r.M; t = r.t; err = "";
@@ -88,7 +92,7 @@ bad = {};
 worst = {};
 for k = 1:numel(c.checks)
     ck = c.checks(k);
-    cols = pickColumns(t, ck.window, 1);
+    cols = pickColumns(t, ck.window);
     expected = ck.fun(t(cols));
     got = x(ck.row, cols);
     e = max(abs(got - expected));
@@ -106,14 +110,15 @@ else
 end
 end
 
-function [status, note] = checkSensitivity(M, t, c)
+function [status, note] = checkSensitivity(M, t, c, scale)
+% The known answers are d/dg for resistors; scale(j) turns them into d/dp
+% for build_mna's parameter (paramScale).
 bad = {};
 worst = {};
 for k = 1:numel(c.sens)
     s = c.sens(k);
-    % The last two columns of M depend on runSolver's unset last x column.
-    cols = pickColumns(t, s.window, 2);
-    expected = s.fun(t(cols));
+    cols = pickColumns(t, s.window);
+    expected = scale(s.param)*s.fun(t(cols));
     got = M{s.param}(s.row, cols);
     scale = max(abs(expected));
     rel = max(abs(got - expected)) / max(scale, eps);
@@ -132,11 +137,10 @@ else
 end
 end
 
-function cols = pickColumns(t, window, dropAtEnd)
-% Skip t = 0 (the solver's starting value) and the last column(s), which
-% runSolver leaves unset.
+function cols = pickColumns(t, window)
+% Every computed step after t = 0 (t = 0 is the given starting state).
 cols = false(size(t));
-cols(2:end - dropAtEnd) = true;
+cols(2:end) = true;
 if ~isempty(window)
     cols = cols & window(t);
 end

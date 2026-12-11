@@ -5,12 +5,14 @@ function circuits = knownCircuits()
 %
 %   Each entry describes one CSV in tests/circuits/known/ and holds:
 %     id, file, title, level, about   what the circuit is
-%     h, time                         runSolver step and end time
-%     ref                             the solver inputs, stamped BY HAND
-%                                     (what build_mna must produce)
+%     h, time                         solver step and end time
+%     ref                             the solver inputs, stamped BY HAND in
+%                                     Lasha's G/C/B format (compareModelInputs
+%                                     checks build_mna's model against it)
 %     checks                          known responses x(t), from circuit theory
 %     sens                            known sensitivities dx/dp(t)
 %     needsX0                         true if the circuit starts from an IC
+%                                     (information only: Evan's solver takes x0)
 %
 %   The references are written out here independently of build_mna, the
 %   same way Lasha typed the Path 0-3 inputs in testRun.mlx. Unknowns are
@@ -283,8 +285,7 @@ end
 function s = chk(row, label, fun, tol, window)
 % Known response: x(row, t) = fun(t) within tol (absolute, in V or A).
 % window(t) picks the time points checked; default every computed step
-% after t = 0 (the solver stores x0 there) and before the last column
-% (runSolver leaves it at zero).
+% after t = 0 (the solver stores x0 there).
 if nargin < 5, window = []; end
 s = struct('row', row, 'label', label, 'fun', fun, 'tol', tol, 'window', {window});
 end

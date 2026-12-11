@@ -4,10 +4,12 @@ function summary = runAllTests(varargin)
 %   summary = runAllTests()
 %   summary = runAllTests('UpdateBaselines', true)   % accept the current answers
 %
-%   1. Stamping vs Lasha:  solver.build_mna against the four circuits typed by hand
+%   1. Stamping vs Lasha:  solver.build_mna's model (for Evan's solver) against the
+%                          four circuits typed by hand
 %                          in testRun.mlx (test_build_mna).
 %   2. Known circuits:     ten textbook circuits; stamps, x(t) and dx/dp are
-%                          checked against hand-worked answers
+%                          checked against hand-worked answers, solved with
+%                          Evan's solver
 %                          (test_known_circuits).
 %   3. Baselines:          every circuit CSV in tests/ is run through
 %                          runCircuit and compared with the answer saved in

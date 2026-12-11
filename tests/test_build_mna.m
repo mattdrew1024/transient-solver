@@ -1,76 +1,45 @@
 function results = test_build_mna()
 %TEST_BUILD_MNA  Check solver.build_mna against Lasha's hand-built testRun.mlx inputs.
 %
-%   All four circuits use a constant 6 V source (testRun.mlx uses sin(t) in
-%   Paths 0 and 1; the references below swap in the constant source).
-%
 %   results = test_build_mna()
 %
-%   For each of the four testRun circuits (Paths 0-3) this
-%     1. builds the solver inputs from tests/circuits/lasha/lasha_pathK.csv,
-%     2. compares them, entry by entry, with the matrices Lasha typed by
-%        hand in testRun.mlx (functions are compared by evaluating them),
-%     3. runs runSolver on both sets of inputs and compares x(t) and M(t).
-%   Needs runSolver on the path (open transient-solver.prj).
+%   Stamping only, no solving. For each of the four testRun circuits
+%   (tests/circuits/lasha/lasha_path0-3.csv), solver.build_mna's model for
+%   Evan's solver must match the matrices Lasha typed by hand in testRun.mlx
+%   (compareModelInputs checks q, f, b, C, G, Sq, Sf and x0). Then the same
+%   circuits with parts wired backwards (NodePos = ground) must give the
+%   same model. All four circuits use a constant 6 V source. The hand
+%   stamps take p = 1/R for resistors; paramScale converts them when
+%   build_mna uses p = R.
 
 here = fileparts(mfilename('fullpath'));
 tol = 1e-9;
-h = 0.1;
-time = 10;
-rows = cell(0, 4);
+rows = cell(0, 3);
 
 for k = 0:3
     file = fullfile(here, 'circuits', 'lasha', sprintf('lasha_path%d.csv', k));
     ref = lashaReference(k);
     try
-        mna = solver.build_mna(readCircuitTable(file));
+        T = readCircuitTable(file);
+        model = solver.build_mna(T);
+        problems = compareModelInputs(model, ref, tol, paramScale(model, T));
     catch ME
-        rows(end + 1, :) = {k, "FAIL", NaN, ['solver.build_mna failed: ' ME.message]}; %#ok<AGROW>
-        continue
+        problems = {['solver.build_mna failed: ' ME.message]};
     end
-    problems = compareMnaInputs(mna, ref, tol);
-
-    % Run Lasha's solver on his inputs and on ours. evalc hides the
-    % debugging output numaricalDerivitive prints.
-    before = findall(0, 'Type', 'figure');
-    try
-        evalc(['[~, ~, xRef, MRef] = runSolver(ref.C, ref.dCxdp, ref.G, ref.dGxdp, ', ...
-               'ref.F, ref.dFdx, ref.B, ref.lnth, h, time, ref.path);']);
-        evalc(['[~, ~, xOur, MOur] = runSolver(mna.C, mna.dCxdp, mna.G, mna.dGxdp, ', ...
-               'mna.F, mna.dFdx, mna.B, mna.lnth, h, time, ref.path);']);
-        dx = max(abs(xRef(:) - xOur(:)));
-        dM = 0;
-        for m = 1:numel(MRef)
-            dM = max(dM, max(abs(MRef{m}(:) - MOur{m}(:))));
-        end
-        if dx > tol, problems{end + 1} = sprintf('x(t) differs by %.3g', dx); end %#ok<AGROW>
-        if dM > tol, problems{end + 1} = sprintf('M(t) differs by %.3g', dM); end %#ok<AGROW>
-        solved = sprintf('x and M match (max diff %.1e)', max(dx, dM));
-    catch ME
-        problems{end + 1} = ['runSolver failed: ' ME.message]; %#ok<AGROW>
-        solved = 'runSolver failed';
-    end
-    figsNow = findall(0, 'Type', 'figure');
-    close(figsNow(~arrayfun(@(f) any(f == before), figsNow)));
-
     if isempty(problems)
-        status = "PASS";
-        detail = solved;
+        rows(end + 1, :) = {k, "PASS", 'inputs match the hand stamps'}; %#ok<AGROW>
     else
-        status = "FAIL";
-        detail = strjoin(problems, '; ');
+        rows(end + 1, :) = {k, "FAIL", strjoin(problems, '; ')}; %#ok<AGROW>
     end
-    rows(end + 1, :) = {k, status, pathOf(mna), detail}; %#ok<AGROW>
 end
 
-% Same circuits with parts wired backwards (NodePos = ground). This checks
-% the node swap build_mna does so assemble() never sees ground first.
+% Same circuits with parts wired backwards (NodePos = ground). The model
+% must not change (for NL1 the Expression is flipped to match).
 flips = {0, 'R2', '', ''; 3, 'NL1', '-(v.^2)', '-2*v'; 3, 'C1', '', ''};
 for f = 1:size(flips, 1)
     k = flips{f, 1};
-    T = readtable(fullfile(here, 'circuits', 'lasha', sprintf('lasha_path%d.csv', k)), ...
-        setvartype(detectImportOptions(fullfile(here, 'circuits', 'lasha', ...
-        sprintf('lasha_path%d.csv', k)), 'FileType', 'text'), 'string'));
+    csv = fullfile(here, 'circuits', 'lasha', sprintf('lasha_path%d.csv', k));
+    T = readtable(csv, setvartype(detectImportOptions(csv, 'FileType', 'text'), 'string'));
     r = find(T.Designator == flips{f, 2});
     [T.NodePos(r), T.NodeNeg(r)] = deal(T.NodeNeg(r), T.NodePos(r));
     if ~isempty(flips{f, 3})
@@ -79,28 +48,23 @@ for f = 1:size(flips, 1)
     end
     ref = lashaReference(k);
     try
-        mna = solver.build_mna(readCircuitTable(T));
+        T = readCircuitTable(T);
+        model = solver.build_mna(T);
     catch ME
-        rows(end + 1, :) = {k, "FAIL", NaN, sprintf('%s wired backwards: solver.build_mna failed: %s', ...
+        rows(end + 1, :) = {k, "FAIL", sprintf('%s wired backwards: solver.build_mna failed: %s', ...
             flips{f, 2}, ME.message)}; %#ok<AGROW>
         continue
     end
-    problems = compareMnaInputs(mna, ref, tol);
+    problems = compareModelInputs(model, ref, tol, paramScale(model, T));
     status = "PASS";
     if ~isempty(problems), status = "FAIL"; end
-    rows(end + 1, :) = {k, status, pathOf(mna), ...
+    rows(end + 1, :) = {k, status, ...
         sprintf('%s wired backwards: %s', flips{f, 2}, ...
         strjoin([{'inputs match'}, problems], '; '))}; %#ok<AGROW>
 end
 
-results = cell2table(rows, 'VariableNames', {'Path', 'Status', 'PathChosen', 'Detail'});
+results = cell2table(rows, 'VariableNames', {'Path', 'Status', 'Detail'});
 disp(results)
-end
-
-
-function p = pathOf(mna)
-p = NaN;
-if isfield(mna, 'path'), p = mna.path; end
 end
 
 
