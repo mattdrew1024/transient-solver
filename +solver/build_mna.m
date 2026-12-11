@@ -137,7 +137,7 @@ function model = build_mna(circuit)
         end
     end
 
-    % ---- initial values (IC rows override part ICs) ----
+    % ---- initial values (IC rows override part ICs) ----.
     x0 = zeros(nx, 1);
     for i = 1:n
         if ic(i) == "", continue, end
