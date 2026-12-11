@@ -11,7 +11,8 @@ function model = build_mna(circuit)
 %   Parameters (rows with Sensitivity = 1, CSV order):
 %     R: p = g = 1/R    C: p = C    L: p = L
 %   Linear circuits use mode 'matrices', circuits with NL parts use 'functions'.
-%   x0 and M0 are made consistent, so run with section2.initialMode = 'supplied'.
+%   x0 and M0 are made consistent, so run with section2.initialMode =
+%   'supplied'.
 
     T = readCircuitTable(circuit);
     if ismember('Type', T.Properties.VariableNames)
