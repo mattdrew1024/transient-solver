@@ -10,7 +10,7 @@ if isempty(report)
     return
 end
 warnings = report.Warnings;
-% Solver Configuration is required by Simscape, but it is not a solver stamp.
+% Only native Simscape simulation requires Solver Configuration.
 blocked = strcmp(warnings.Severity, 'ERROR') & ...
     ~strcmp(warnings.Code, 'NO_SOLVER_CONFIGURATION');
 if any(blocked)
@@ -38,15 +38,12 @@ if recheck
     for k = 1:size(report.LibraryStamps, 1)
         name = report.LibraryStamps{k, 1};
         previous = report.LibraryStamps{k, 2};
-        file = which(name);
-        if bdIsLoaded(name)
-            file = get_param(name, 'FileName');
-            if strcmp(get_param(name, 'Dirty'), 'on')
-                reason = sprintf('Save library "%s" and inspect the model again.', name);
-                return
-            end
+        [stamp, dirty] = circuitModelStamp(name);
+        if dirty
+            reason = sprintf('Save library "%s" and inspect the model again.', name);
+            return
         end
-        if isempty(previous) || ~isequal(previous, circuitModelStamp(file))
+        if isempty(previous) || ~isequal(previous, stamp)
             reason = sprintf('Library "%s" changed or is unavailable. Reopen the model and inspect again.', name);
             return
         end

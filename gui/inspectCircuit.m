@@ -479,11 +479,7 @@ try
     report.LibraryStamps = cell(numel(names), 2);
     for k = 1:numel(names)
         name = char(names(k));
-        file = which(name);
-        if bdIsLoaded(name)
-            file = get_param(name, 'FileName');
-        end
-        report.LibraryStamps(k, :) = {name, circuitModelStamp(file)};
+        report.LibraryStamps(k, :) = {name, circuitModelStamp(name)};
     end
     report.Components = componentTable(comp);
     report.Ports = portTable();

@@ -81,18 +81,15 @@ runInspectorSmokeTests                                        % builds demo circ
 | `gui/tests/runSimulationLogicTests.m` | tests: A (rules), B (mock backend), C (real backend, skipped if unavailable); MATLAB only, no Simulink |
 | `gui/SIMULATION.md` | the backend interface the GUI expects |
 
-## Transient Solver library and validation tests
+## Transient Solver library and tests
 
-From the repository root, run `addpath(fullfile(pwd,'gui','library'))` and
-`sl_refresh_customizations`. The **Transient Solver** entry uses the standard
-`slblocks.m` registration. Open `TransientSolverLib.slx` or
-`TransientSolverRC.slx` directly from `gui/library` to inspect the diagrams.
+From the repository root, run `addpath(fullfile(pwd, 'gui', 'library'))` and
+`sl_refresh_customizations` to register **Transient Solver**. Open
+`TransientSolverLib.slx` or `TransientSolverRC.slx` from `gui/library`.
 
-In MATLAB R2026b with Simscape, add `gui/tests` to the MATLAB path and run
-`runCircuitEligibilityTests()`. The runner copies the checked-in models to a
-temporary directory. The broken-link library ships with
-a disabled extension and is enabled only for the linked-library freshness test. Inspection, callback guards, and CSV tests run without
-a numerical backend. To also run the positive numerical cases, pass the root
-of a checkout with a callable `solver.build_mna(T)` and the 11-input
-`runSolver` under `+solver/solver_LashaVersion`. For example, the functional
-stamper and solver at Integration commit `38eed55` meet this contract.
+In MATLAB R2026b with Simscape, add `gui/tests` to the path and run
+`runCircuitEligibilityTests()`. The runner copies the fixtures to a temporary
+folder and enables the broken-link library only for the freshness test.
+For numerical checks, pass a backend checkout with `solver.build_mna(T)` and
+the 11-input `runSolver` under `+solver/solver_LashaVersion`, such as
+Integration commit `38eed55`.

@@ -125,19 +125,16 @@ function exportCsv(app)
 % Writes ONE file: the circuit CSV, taken from the Netlist tab, so edits
 % made there (Sensitivity, IC, Expression, Derivative) are included.
 [ok, reason] = circuitEligibility(app, true);
-if ~ok
-    app.ExportButton.Enable = 'off';
-    app.MessagesTextArea.Value = {reason};
-    return
+if ok
+    [folder, name] = fileparts(app.ModelFile);
+    [f, p] = uiputfile({'*.csv', 'Circuit CSV (*.csv)'}, 'Save the circuit CSV', ...
+        fullfile(folder, [name '.csv']));
+    figure(app.UIFigure);
+    if isequal(f, 0)
+        return
+    end
+    [ok, reason] = circuitEligibility(app, true);
 end
-[folder, name] = fileparts(app.ModelFile);
-[f, p] = uiputfile({'*.csv', 'Circuit CSV (*.csv)'}, 'Save the circuit CSV', ...
-    fullfile(folder, [name '.csv']));
-figure(app.UIFigure);
-if isequal(f, 0)
-    return
-end
-[ok, reason] = circuitEligibility(app, true);
 if ~ok
     app.ExportButton.Enable = 'off';
     app.MessagesTextArea.Value = {reason};

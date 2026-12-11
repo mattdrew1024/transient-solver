@@ -60,14 +60,8 @@ for k = 1:size(cases, 1)
     assert(eligible == strcmp(app.ExportButton.Enable, 'on'));
     if eligible
         assert(strcmp(app.Report.Summary.Classification{1}, 'LINEAR_CANDIDATE'));
-        expected = app.Report.Netlist;
         app.ExportButton.ButtonPushedFcn(app.ExportButton, []);
-        csv = readtable(fullfile(folder, [model '.csv']), 'TextType', 'string', ...
-            'Format', repmat('%q', 1, width(expected)));
-        values = table2array(csv);
-        values(ismissing(values)) = "";
-        assert(isequal(csv.Properties.VariableNames, expected.Properties.VariableNames));
-        assert(isequal(values, string(table2cell(expected))), '%s export differs from the netlist.', model);
+        assertCsvMatches(fullfile(folder, [model '.csv']), app.Report.Netlist);
         if ready
             ui.StepField.Value = sprintf('%.17g', h);
             ui.StopField.Value = sprintf('%.17g', stopTime);
@@ -161,13 +155,16 @@ close_system(library, 0);
 fprintf('PASS  unsaved and saved linked library changes\n');
 
 fixture = inspectCircuit(fullfile(root, 'tests', 'test_linear_RC.slx'), '', 'CloseModel', true);
-csv = readtable(fullfile(root, 'tests', 'test_linear_RC.csv'), 'TextType', 'string', ...
-    'Format', repmat('%q', 1, 13));
+assertCsvMatches(fullfile(root, 'tests', 'test_linear_RC.csv'), fixture.Netlist);
+fprintf('PASS  all 13 original RC fixture columns\n');
+end
+
+function assertCsvMatches(file, expected)
+csv = readtable(file, 'TextType', 'string', 'Format', repmat('%q', 1, width(expected)));
 values = table2array(csv);
 values(ismissing(values)) = "";
-assert(isequal(fixture.Netlist.Properties.VariableNames, csv.Properties.VariableNames));
-assert(isequal(string(table2cell(fixture.Netlist)), values));
-fprintf('PASS  all 13 original RC fixture columns\n');
+assert(isequal(csv.Properties.VariableNames, expected.Properties.VariableNames));
+assert(isequal(values, string(table2cell(expected))), '%s differs from the netlist.', file);
 end
 
 function assertBlocked(app)
