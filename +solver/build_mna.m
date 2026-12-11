@@ -9,7 +9,7 @@ function model = build_mna(circuit)
 %     q = C(p)*x,  f = G(p)*x + F(x),  b(t) = -(source vector)
 %   x = [node voltages; V-source currents; L currents]
 %   Parameters (rows with Sensitivity = 1, CSV order):
-%     R: p = g = 1/R    C: p = C    L: p = L
+%     R: p = R    C: p = C    L: p = L
 %   Linear circuits use mode 'matrices', circuits with NL parts use 'functions'.
 %   x0 and M0 are made consistent, so run with section2.initialMode =
 %   'supplied'.
@@ -89,6 +89,7 @@ function model = build_mna(circuit)
     G0 = zeros(nx);  C0 = zeros(nx);
     dG = zeros(nx, nx, np);  dC = zeros(nx, nx, np);
     pv = zeros(np, 1);
+    isR = false(np, 1);                        % R parameters enter G as 1/R
     Bc = zeros(nx, 1);                         % constant sources
     tvS = zeros(nx, 0);  tvF = {};             % time-varying sources
     nlS = zeros(nx, 0);  nlF = {};  nlD = {};  % NL parts
@@ -102,6 +103,7 @@ function model = build_mna(circuit)
                 R = numReq(val(i), des(i), 'Value');
                 if R == 0, error('build_mna:zeroR', '%s has R = 0.', des(i)); end
                 [G0, dG, pv] = place(G0, dG, pv, par(i), sv*sv.', 1/R);
+                if par(i), pv(par(i)) = R;  isR(par(i)) = true; end
             case "C"
                 [C0, dC, pv] = place(C0, dC, pv, par(i), sv*sv.', numReq(val(i), des(i), 'Value'));
                 hasC = true;
@@ -160,7 +162,8 @@ function model = build_mna(circuit)
     end
 
     % ---- pack for construct_dae ----
-    Gmat = @(p, t) G0 + stackSum(dG, p);
+    Gmat = @(p, t) G0 + stackSum(dG, gWeights(p, isR));
+    dGdp = @(p, t) dG .* reshape(gSlopes(p, isR), 1, 1, []);   % d(1/R)/dR = -1/R^2
     Cmat = @(p, t) C0 + stackSum(dC, p);
     model.n  = nx;
     model.p  = pv;
@@ -171,7 +174,7 @@ function model = build_mna(circuit)
         model.Cmat = Cmat;
         model.Gmat = Gmat;
         model.dCdp = @(p, t) dC;
-        model.dGdp = @(p, t) dG;
+        model.dGdp = dGdp;
     else
         model.mode = 'functions';
         model.q  = @(x, p, t) Cmat(p, t)*x;
@@ -179,14 +182,14 @@ function model = build_mna(circuit)
         model.Cx = @(x, p, t) Cmat(p, t);
         model.G  = @(x, p, t) Gmat(p, t) + nlJacobian(nlS, nlD, x);
         model.Sq = @(x, p, t) stackTimes(dC, x);
-        model.Sf = @(x, p, t) stackTimes(dG, x);
+        model.Sf = @(x, p, t) stackTimes(dGdp(p, t), x);
     end
     % Evan's Section 2 needs a consistent start: keep the storage part of x0
     % and solve the algebraic rows for the rest (and for M0 = dx0/dp).
     fx = @(x) Gmat(pv, 0)*x + nlCurrent(nlS, nlF, x) + model.b(0);
     Jx = @(x) Gmat(pv, 0) + nlJacobian(nlS, nlD, x);
     [model.x0, model.M0] = consistentStart(Cmat(pv, 0), fx, Jx, ...
-        @(x) stackTimes(dG, x), x0, np);
+        @(x) stackTimes(dGdp(pv, 0), x), x0, np);
     model.hasStorage = hasC;
     model.names  = names;
     model.nodes  = cellstr(nodeNames(:));
@@ -220,6 +223,15 @@ function [x, M0] = consistentStart(C, fx, Jx, Sf, x, np)
         error('build_mna:start', 'Could not find a consistent starting point at t = 0.');
     end
     M0 = -Z*((W.'*Jx(x)*Z) \ (W.'*Sf(x)));
+end
+
+function w = gWeights(p, isR)
+%GWEIGHTS  Multiplier of each unit stamp in G: 1/R for resistors, p otherwise.
+    w = p(:);  w(isR) = 1 ./ w(isR);
+end
+
+function s = gSlopes(p, isR)
+    s = ones(numel(p), 1);  s(isR) = -1 ./ p(isR).^2;
 end
 
 function A = stackSum(D, p)
