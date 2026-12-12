@@ -80,3 +80,16 @@ runInspectorSmokeTests                                        % builds demo circ
 | `gui/buildInspectorDemo.m`, `tests/runInspectorSmokeTests.m` | demo models and tests |
 | `gui/tests/runSimulationLogicTests.m` | tests: A (rules), B (mock backend), C (real backend, skipped if unavailable); MATLAB only, no Simulink |
 | `gui/SIMULATION.md` | the backend interface the GUI expects |
+
+## Transient Solver library and tests
+
+From the repository root, run `addpath(fullfile(pwd, 'gui', 'library'))` and
+`sl_refresh_customizations` to register **Transient Solver**. Open
+`TransientSolverLib.slx` or `TransientSolverRC.slx` from `gui/library`.
+
+In MATLAB R2026b with Simscape, add `gui/tests` to the path and run
+`runCircuitEligibilityTests()`. The runner copies the fixtures to a temporary
+folder and enables the broken-link library only for the freshness test.
+For numerical checks, pass a backend checkout with `solver.build_mna(T)` and
+the 11-input `runSolver` under `+solver/solver_LashaVersion`, such as
+Integration commit `38eed55`.

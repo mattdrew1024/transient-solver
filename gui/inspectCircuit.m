@@ -50,12 +50,16 @@ try
     % ------------------------------------------------------------------
     stage = 'loading the model';
     [model, modelFile, wasLoaded, loadNote] = loadModel(modelOrFile);
+    sourceStamp = circuitModelStamp(modelFile);
+    if strcmp(get_param(model, 'Dirty'), 'on')
+        addWarning('ERROR', 'UNSAVED_MODEL', '', 'Save the model and inspect it again.');
+    end
     cleaner = onCleanup(@() closeIfRequested(model, wasLoaded, opts.CloseModel)); %#ok<NASGU>
     if ~isempty(loadNote)
-        addWarning('WARNING', 'MODEL_ALREADY_LOADED', '', loadNote);
+        addWarning('ERROR', 'MODEL_ALREADY_LOADED', '', loadNote);
     end
     if ~strcmpi(get_param(model, 'BlockDiagramType'), 'model')
-        addWarning('WARNING', 'NOT_A_MODEL', '', sprintf( ...
+        addWarning('ERROR', 'NOT_A_MODEL', '', sprintf( ...
             '"%s" is a %s, not a model; results may be incomplete.', ...
             model, get_param(model, 'BlockDiagramType')));
     end
@@ -63,7 +67,7 @@ try
     % ------------------------------------------------------------------
     stage = 'walking the model hierarchy';
     rootH = get_param(model, 'Handle');
-    [blockH, hierFlag, systems] = collectBlocks(rootH);
+    [blockH, hierFlag, systems, unresolved] = collectBlocks(rootH);
     nB = numel(blockH);
 
     % ------------------------------------------------------------------
@@ -84,6 +88,10 @@ try
             comp(c).ComponentPath = cleanText(getParamOr(h, 'ComponentPath', ''));
             comp(c).Position = double(get_param(h, 'Position'));
             comp(c).Orientation = getParamOr(h, 'Orientation', '');
+            if unresolved(c)
+                addWarning('ERROR', 'UNRESOLVED_LIBRARY_LINK', comp(c).ID, ...
+                    'Library link is unresolved. Restore the library and inspect again.');
+            end
         catch ME
             addWarning('ERROR', 'BLOCK_READ_FAILED', comp(c).ID, ME.message, codeLocation(ME));
         end
@@ -133,6 +141,10 @@ try
     for c = 1:nB
         stageBlock = comp(c).Path;
         try
+            if unresolved(c)
+                comp(c).Reason = 'Library link is unresolved.';
+                continue
+            end
             if comp(c).IsHierarchy
                 comp(c).Role = 'HIERARCHY';
                 comp(c).Assessment = 'HIERARCHY';
@@ -160,10 +172,18 @@ try
             end
 
             if strcmp(assessment, 'UNKNOWN')
-                addWarning('WARNING', 'UNREVIEWED_BLOCK', comp(c).ID, reason);
+                severity = 'WARNING';
+                if strcmp(rule.Domain, 'electrical') || nPhys > 0
+                    severity = 'ERROR';
+                end
+                addWarning(severity, 'UNREVIEWED_BLOCK', comp(c).ID, reason);
+            elseif strcmp(rule.Role, 'SIGNAL') && nPhys > 0 && ...
+                    ~startsWith(comp(c).ReferenceBlock, 'fl_lib/Physical Signals/')
+                addWarning('ERROR', 'NOT_IN_CSV', comp(c).ID, ...
+                    'Physical block has no reviewed circuit table representation.');
             end
             if strcmp(comp(c).BlockType, 'ModelReference')
-                addWarning('WARNING', 'MODEL_REFERENCE_NOT_INSPECTED', comp(c).ID, ...
+                addWarning('ERROR', 'MODEL_REFERENCE_NOT_INSPECTED', comp(c).ID, ...
                     'Referenced models are not opened; their contents are missing from every table.');
             end
         catch ME
@@ -360,7 +380,7 @@ try
         twoTerminal = size(rule.Terminals, 1) == 2 && all(ismember(rule.Terminals(:, 2), {'+', '-'}));
         if ~twoTerminal && ~isCurrentSensor
             if ~any(strcmp(rule.Role, {'REFERENCE', 'SENSOR'}))
-                addWarning('WARNING', 'NOT_IN_CSV', comp(c).ID, sprintf(['%s (%s) is not a ' ...
+                addWarning('ERROR', 'NOT_IN_CSV', comp(c).ID, sprintf(['%s (%s) is not a ' ...
                     'two-terminal R, C, L, V, I or NL part, so it is not in the circuit CSV.'], ...
                     comp(c).Designator, comp(c).Name));
             end
@@ -380,7 +400,7 @@ try
                 strcmp(comp(portComp(o)).Domain, 'electrical'), ...
                 find(strcmp(portNode, portNode{q})))), k));
             if numel(k) ~= 2
-                addWarning('WARNING', 'NOT_IN_CSV', comp(c).ID, sprintf(['Current sensor %s ' ...
+                addWarning('ERROR', 'NOT_IN_CSV', comp(c).ID, sprintf(['Current sensor %s ' ...
                     'does not have exactly two connected electrical ports; it is not in the CSV.'], ...
                     comp(c).Name));
                 continue
@@ -396,7 +416,7 @@ try
                 if ~isempty(k) && ~isempty(portNode{k})
                     nodes{t} = portNode{k};
                 else
-                    addWarning('WARNING', 'UNCONNECTED_TERMINAL', comp(c).ID, sprintf( ...
+                    addWarning('ERROR', 'UNCONNECTED_TERMINAL', comp(c).ID, sprintf( ...
                         'Terminal %s (%s) of %s has no electrical node; shown as "?" in the CSV.', ...
                         rule.Terminals{t, 2}, key, comp(c).Name));
                 end
@@ -453,6 +473,14 @@ try
     % ------------------------------------------------------------------
     stage = 'assembling the report tables';
     report = struct();
+    report.SourceStamp = sourceStamp;
+    names = unique(extractBefore(string({comp.ReferenceBlock}), '/'));
+    names = names(~ismissing(names) & strlength(names) > 0);
+    report.LibraryStamps = cell(numel(names), 2);
+    for k = 1:numel(names)
+        name = char(names(k));
+        report.LibraryStamps(k, :) = {name, circuitModelStamp(name)};
+    end
     report.Components = componentTable(comp);
     report.Ports = portTable();
     report.Nets = makeTable(netRows, ...
@@ -497,6 +525,12 @@ end
     function addWarning(severity, code, compID, msg, location)
         if nargin < 5
             location = '';
+        end
+        if ~isempty(compID)
+            block = comp(str2double(compID(2:end))).Path;
+            if ~isempty(block)
+                msg = sprintf('%s: %s', block, msg);
+            end
         end
         warnRows(end + 1, :) = {severity, code, compID, cleanText(msg), location};
     end
@@ -662,6 +696,31 @@ else
     type = rule.Prefix;
 end
 
+if ismember(type, {'C', 'L'})
+    parasitics = {'r', 'Series resistance', 'Ohm'; 'g', 'Parallel conductance', 'S'};
+    for k = 1:size(parasitics, 1)
+        [name, prompt, unit] = parasitics{k, :};
+        [raw, found, rawUnit] = paramValue(P, {name}, {prompt});
+        if found
+            [value, problem] = evalInUnit(h, raw, rawUnit, unit);
+        else
+            problem = 'parameter is missing';
+        end
+        if ~isempty(problem)
+            notes{end + 1} = {'ERROR', 'UNSUPPORTED_PARASITIC', ...
+                sprintf('Cannot verify that %s is zero: %s.', lower(prompt), problem)};
+        elseif value ~= 0
+            notes{end + 1} = {'ERROR', 'UNSUPPORTED_PARASITIC', ...
+                sprintf('%s (%g %s) is omitted by the ideal %s stamp.', ...
+                prompt, value, unit, type)};
+        end
+    end
+    if strcmp(rule.Check, 'ee_capacitor') && ~strcmp(capacitanceModel(P), 'constant')
+        notes{end + 1} = {'ERROR', 'UNSUPPORTED_CAPACITANCE_MODEL', ...
+            'The circuit table requires a constant capacitance model.'};
+    end
+end
+
 switch type
     case 'R'
         [row{5}, n] = num(h, P, {'R'}, {'Resistance'}, 'Ohm');
@@ -691,7 +750,7 @@ switch type
             'Type NL. Fill in Expression (I(v)) and Derivative (dI/dv) in the CSV.'], ...
             designator, c.Name)};
     otherwise
-        notes{end + 1} = {'WARNING', 'NOT_IN_CSV', sprintf(['%s (%s) has no circuit-CSV type ' ...
+        notes{end + 1} = {'ERROR', 'NOT_IN_CSV', sprintf(['%s (%s) has no circuit-CSV type ' ...
             '(prefix %s), so it is not in the CSV.'], designator, c.Name, rule.Prefix)};
         row = {};
         return
@@ -776,7 +835,7 @@ end
 if isempty(problem)
     txt = sprintf('%.15g', x);
 else
-    notes{end + 1} = {'WARNING', 'VALUE_NOT_EVALUATED', sprintf(['%%DES%%: %s. ' ...
+    notes{end + 1} = {'ERROR', 'VALUE_NOT_EVALUATED', sprintf(['%%DES%%: %s. ' ...
         'The cell is left blank in the CSV.'], problem)};
 end
 end
@@ -797,7 +856,7 @@ if isnan(v)
         return
     end
 end
-if ~(isnumeric(v) || islogical(v)) || ~isscalar(v) || ~isfinite(double(v))
+if ~(isnumeric(v) || islogical(v)) || ~isscalar(v) || ~isreal(v) || ~isfinite(double(v))
     problem = sprintf('"%s" is not a finite scalar number', expr);
     return
 end
@@ -855,12 +914,10 @@ modelFile = get_param(model, 'FileName');
 end
 
 function p = normPath(p)
-% Absolute path with forward slashes, for comparing two file names.
-p = strrep(char(p), '\', '/');
-if ~(startsWith(p, '/') || ~isempty(regexp(p, '^[A-Za-z]:/', 'once')))
-    p = [strrep(pwd, '\', '/') '/' p];
+[ok, file] = fileattrib(p);
+if ok
+    p = file.Name;
 end
-p = regexprep(p, '/\./', '/');
 end
 
 function closeIfRequested(model, wasLoaded, closeFlag)
@@ -869,11 +926,12 @@ if closeFlag && ~wasLoaded && bdIsLoaded(model)
 end
 end
 
-function [blockH, hierFlag, systems] = collectBlocks(rootH)
+function [blockH, hierFlag, systems, unresolved] = collectBlocks(rootH)
 % Breadth-first walk. User subsystems are descended into; library
 % components (including masked Simscape Electrical subsystems) are leaves.
 blockH = zeros(1, 0);
 hierFlag = false(1, 0);
+unresolved = false(1, 0);
 systems = rootH;
 queue = rootH;
 head = 1;
@@ -882,7 +940,9 @@ while head <= numel(queue)
     head = head + 1;
     kids = childBlocks(sys);
     for h = kids
-        descend = isUserSubsystem(h);
+        missingLink = strcmp(get_param(h, 'StaticLinkStatus'), 'unresolved');
+        unresolved(end + 1) = missingLink; %#ok<AGROW>
+        descend = ~missingLink && isUserSubsystem(h);
         blockH(end + 1) = h;            %#ok<AGROW>
         hierFlag(end + 1) = descend;    %#ok<AGROW>
         if descend
@@ -1045,6 +1105,9 @@ if ~isempty(ref)
     leaf = strtrim(parts{end});
 end
 fam = libraryFamily(libRoot);
+if startsWith(ref, 'fl_lib/Physical Signals/')
+    fam = '';
+end
 
 if strcmp(blockType, 'PMIOPort')
     rule.Role = 'CONNECTOR';
@@ -1088,7 +1151,7 @@ if ~isempty(fam)
     return
 end
 
-if strcmp(blockType, 'SimscapeBlock')
+if strcmp(blockType, 'SimscapeBlock') && ~startsWith(ref, 'fl_lib/Physical Signals/')
     rule.Domain = 'electrical';
     rule.Reason = sprintf(['Custom Simscape component (%s). Its equations decide linearity; ' ...
         'review the .ssc source.'], compPath);

@@ -83,7 +83,10 @@ uilabel(g, 'Text', 'End time (s)');
 tField = uieditfield(g, 'text', 'Value', numText(time), 'Placeholder', 'automatic');
 note = uilabel(g, 'Text', 'Leave blank to choose from the circuit.', 'FontAngle', 'italic');
 note.Layout.Column = [1, 2];
-btn = uibutton(g, 'Text', 'Run circuit', 'FontWeight', 'bold');
+btn = uibutton(g, 'Text', 'Run circuit', 'FontWeight', 'bold', 'Enable', 'off');
+ui = app.ResultsTabGroup.UserData;
+ui.PanelRunButton = btn;
+app.ResultsTabGroup.UserData = ui;
 btn.Layout.Column = [1, 2];
 status = uitextarea(g, 'Editable', 'off', 'Value', ...
     {'1. Select Model, then Inspect.', '2. Click Run circuit.'});
@@ -96,8 +99,9 @@ if ~isvalid(app)
     uialert(fig, 'The Circuit Inspector was closed.', 'No circuit');
     return
 end
-if isempty(app.Report) || isempty(app.NetlistTable.Data)
-    uialert(fig, 'Select a model and click Inspect in the Circuit Inspector first.', 'No circuit');
+[ok, reason] = circuitEligibility(app);
+if ~ok
+    status.Value = {reason};
     return
 end
 [h, okH] = readNumber(hField.Value);
@@ -109,10 +113,16 @@ end
 status.Value = {'Running...'};
 drawnow
 d = uiprogressdlg(fig, 'Title', 'Solving', 'Indeterminate', 'on');
+cleanup = onCleanup(@() delete(d));
+[ok, reason] = circuitEligibility(app, true);
+if ~ok
+    status.Value = {reason};
+    return
+end
 results = runCircuit(app.NetlistTable.Data, 'h', h, 'time', time);
 [~, model] = fileparts(app.ModelFile);
 results.options.source = [model '.slx'];
-close(d);
+clear cleanup
 showResults(results);
 assignin('base', 'results', results);
 if results.ok

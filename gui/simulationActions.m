@@ -105,6 +105,9 @@ ui = getUi(app);
 ui.PathLabel.Text = '-';
 ui.SensLabel.Text = '-';
 ui.RunButton.Enable = 'off';
+if isfield(ui, 'PanelRunButton') && isvalid(ui.PanelRunButton)
+    ui.PanelRunButton.Enable = 'off';
+end
 ui.StatusLabel.Text = ['Select and inspect a model, then enter a time step and a stop time. ' ...
     'Stop time / time step must be a whole number. The solver starts at t = 0 from zero initial conditions.'];
 clearResults(app, 'No results yet');
@@ -141,9 +144,14 @@ end
 function ok = showCircuitInfo(app, T)
 ui = getUi(app);
 ok = false;
-if ~ismember('Type', T.Properties.VariableNames) || height(T) == 0
-    ui.PathLabel.Text = 'unavailable';
-    ui.StatusLabel.Text = 'The Netlist tab has no circuit rows.';
+ui.RunButton.Enable = 'off';
+[eligible, eligibilityReason] = circuitEligibility(app);
+app.ExportButton.Enable = eligible;
+if isfield(ui, 'PanelRunButton') && isvalid(ui.PanelRunButton)
+    ui.PanelRunButton.Enable = eligible;
+end
+if ~eligible
+    ui.StatusLabel.Text = eligibilityReason;
     return
 end
 [path, reason] = suggestSolverPath(T);
@@ -198,7 +206,12 @@ end
 d = uiprogressdlg(app.UIFigure, 'Title', 'Simulating', 'Indeterminate', 'on', ...
     'Message', 'Building matrices and running the solver ...');
 cleanup = onCleanup(@() closeDialog(d)); %#ok<NASGU>
-res = solveCircuit(T, h, stopTime);
+[eligible, reason] = circuitEligibility(app, true);
+if ~eligible
+    ui.StatusLabel.Text = reason;
+    return
+end
+res = solveCircuit(app.NetlistTable.Data, h, stopTime);
 
 ui = getUi(app);
 ui.Result = res;
