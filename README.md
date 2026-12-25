@@ -8,7 +8,7 @@ Open `transient-solver.prj` in MATLAB R2026b, then:
 
 ```matlab
 main                            % Circuit Inspector + Run panel
-main('tests/test_linear_RC.csv') % solve a circuit CSV and plot it
+main('tests/circuits/known/04_rc_charging.csv')  % solve a circuit CSV and plot it
 main('test')                    % run every saved test (do this before a pull request)
 main(..., 'h', 1e-5, 'time', 5e-3)   % time step and end time in s (default: automatic)
 ```

@@ -130,7 +130,7 @@ function initial = validate_initial_conditions(dae, options)
     % STEP 5: Check that some initial xdot satisfies the nominal DAE.
     %     Cx0*xdot0 = -(qt0 + f0 + b0).
     rhs = -(qt0+f0+b0);
-    xdot0 = pinv(Cx0)*rhs;
+    xdot0 = pinv(full(Cx0))*rhs;
     residual = Cx0*xdot0-rhs;
     relativeResidual = norm(residual,inf)/max(1,norm(rhs,inf));
     assert(relativeResidual <= tolerance, ...
@@ -157,7 +157,7 @@ function initial = validate_initial_conditions(dae, options)
         minusResidual = initialResidual(dae,options,xMinus,pMinus,t0,xdot0,timeStep,n);
         derivative = (plusResidual-minusResidual)/(2*delta);
 
-        candidateMdot = -pinv(Cx0)*derivative;
+        candidateMdot = -pinv(full(Cx0))*derivative;
         tangentResidual(:,j) = Cx0*candidateMdot+derivative;
     end
     tangentError = norm(tangentResidual,'fro')/ ...
