@@ -20,11 +20,15 @@ If something fails, the Messages box and the Command Window show every file, fun
 
 ## Simulate and Results tabs
 
-1. Type a **time step** and a **stop time** in seconds. Stop time / time step must be a whole number.
-2. Click **Run simulation**. It reads the Netlist tab as it is now, including your Sensitivity, IC and Expression edits, and solves it with `pipeline/runCircuit`, the same code `main` and the tests use.
-3. On the Results tab pick `x(t)` or one sensitivity (`dx/dR1`, ...) and the signals to plot. **Export plot** saves a PDF or PNG; **Export data (CSV)** saves the plotted rows with a time column. Both also save the run settings in a `.notes.txt` file.
+After **Inspect**, the Simulate tab shows the solver path the circuit needs, the parts with `Sensitivity = 1` on the Netlist tab, and whether the solver backend is available.
 
-Every run starts by clearing the old result, so a failed run never leaves a stale plot. Tests: `runSimulationLogicTests` (part of `main('test')`).
+1. Type a **time step** and a **stop time** in seconds. Stop time / time step must be a whole number.
+2. Click **Run simulation**. It reads the Netlist tab as it is now (so Sensitivity edits count), runs it through `solveCircuit`, and switches to the Results tab. Run is disabled, with the reason shown, if the backend is not available.
+3. On the Results tab pick `x(t)` or one `dx/dp` and the signals to plot. **Export plot** saves a PDF or PNG; **Export data (CSV)** saves the plotted rows with a time column.
+
+Every run starts by clearing the old result, so a failed run never leaves a stale plot. Notes about anything the solver adjusted or ignored appear in the Messages box and in companion export notes. Dynamic plots are marked partial; dynamic sensitivities are unverified.
+
+Limits: paths 0 and 2 only (no `NL` parts, because `build_mna` does not support them yet). At least one source must be nonzero. `runSolver` starts from zero, so IC values are ignored (a message says so). `dx/dp` for circuits with a capacitor or inductor is unverified. The backend needs `+solver/build_mna.m` from the Integration branch, which is not on `main` yet. Details: [SIMULATION.md](SIMULATION.md). Tests: `runSimulationLogicTests`.
 
 ## Circuit CSV
 
@@ -69,8 +73,10 @@ runInspectorSmokeTests                                        % builds demo circ
 | `gui/writeCircuitCsv.m` | checks and writes the circuit CSV |
 | `gui/renderModelDiagram.m` | gets the stored model preview for the Diagram tab |
 | `gui/simulationActions.m` | Simulate and Results tabs (controls, status, export) |
-| `gui/solveCircuit.m` | checks the inputs, calls `runCircuit`, labels the result |
+| `gui/solveCircuit.m`, `gui/suggestSolverPath.m` | input checks, solver path, result checks and labels |
+| `gui/solverBackend.m` | the only file that calls `solver.build_mna` and `runSolver` |
 | `gui/plotSimulation.m` | draws `x(t)` or `dx/dp` |
 | `gui/formatErrorReport.m` | error report with file, function and line |
 | `gui/buildInspectorDemo.m`, `tests/runInspectorSmokeTests.m` | demo models and tests |
-| `gui/tests/runSimulationLogicTests.m` | tests for `solveCircuit` and `plotSimulation`; MATLAB only, no Simulink |
+| `gui/tests/runSimulationLogicTests.m` | tests: A (rules), B (mock backend), C (real backend, skipped if unavailable); MATLAB only, no Simulink |
+| `gui/SIMULATION.md` | the backend interface the GUI expects |

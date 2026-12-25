@@ -5,8 +5,8 @@ function results = runCircuit(circuit, varargin)
 %   results = runCircuit(T)                  % a circuit table, e.g. the GUI's Netlist tab
 %   results = runCircuit(..., 'h', 1e-4, 'time', 5e-3)
 %
-%   This is the one pipeline that main, the GUI and the tests all call, so
-%   they can never disagree about how a circuit is solved.
+%   This is the one pipeline that main, the GUI's Run panel and the tests all
+%   call, so they can never disagree about how a circuit is solved.
 %
 %   Options (name-value):
 %     h        time step in s. Default: chosen from the circuit's time constants.
@@ -53,6 +53,9 @@ try
 
     results.stage = 'solve';
     [h, time, results.messages] = chooseTimeStep(model, T, opt.h, opt.time);
+    if isempty(results.params)
+        results.messages{end + 1} = 'No part has Sensitivity = 1, so there is no dx/dp to show.';
+    end
     results.options.h = h;
     results.options.time = time;
     [results.t, results.x, results.M] = solve(model, h, time);
@@ -74,15 +77,43 @@ if exist('run_tadsens_direct', 'file') ~= 2
     root = fileparts(fileparts(mfilename('fullpath')));
     addpath(fullfile(root, '+solver', 'TADsens_Full_Direct_Solver_Explained'));
 end
+np = numel(model.p);
+if np == 0
+    model = addDummyParameter(model);   % the solver needs at least one
+end
 model.h = h;
 model.T = time;
 opts = struct('section2', struct('initialMode', 'supplied')); %#ok<NASGU>
 [~, r] = evalc('run_tadsens_direct(model, opts)');
 t = r.t;
 x = r.X;
-M = cell(1, numel(model.p));
-for k = 1:numel(M)
+M = cell(1, np);
+for k = 1:np
     M{k} = reshape(r.M(:, k, :), size(x));
+end
+end
+
+function model = addDummyParameter(model)
+% Add a parameter that is in no matrix, so its sensitivity is zero.
+% The caller leaves it out of the results.
+n = model.n;
+model.p = 1;
+model.M0 = zeros(n, 1);
+none = zeros(0, 1);
+if strcmp(model.mode, 'matrices')
+    C = model.Cmat;  G = model.Gmat;
+    model.Cmat = @(p, t) C(none, t);
+    model.Gmat = @(p, t) G(none, t);
+    model.dCdp = @(p, t) zeros(n);
+    model.dGdp = @(p, t) zeros(n);
+else
+    q = model.q;  f = model.f;  Cx = model.Cx;  G = model.G;
+    model.q  = @(x, p, t) q(x, none, t);
+    model.f  = @(x, p, t) f(x, none, t);
+    model.Cx = @(x, p, t) Cx(x, none, t);
+    model.G  = @(x, p, t) G(x, none, t);
+    model.Sq = @(x, p, t) zeros(n, 1);
+    model.Sf = @(x, p, t) zeros(n, 1);
 end
 end
 

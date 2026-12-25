@@ -107,9 +107,7 @@ function result = solve_nominal_transient(dae, initial, options)
         residualScale = max(1,norm(first.F,inf));
         target = absTol + relTol*residualScale;
         current = first;
-        % Always take at least one step: in a circuit with tiny currents the
-        % previous state can already look converged and never move.
-        converged = false;
+        converged = norm(current.F,inf) <= target;
         usedIterations = 0;
 
         % STEP 4: For matrix-mode circuits, the residual is affine in x.

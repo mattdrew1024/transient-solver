@@ -74,7 +74,7 @@ end
 % ======================================================================
 
 function [x, M, t, err] = solve(file, c)
-% Solve through runCircuit, the same pipeline main and the GUI use.
+% Solve through runCircuit, the same pipeline main uses.
 r = runCircuit(file, 'h', c.h, 'time', c.time);
 x = r.x; M = r.M; t = r.t; err = "";
 if ~r.ok

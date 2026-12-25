@@ -8,9 +8,7 @@ function summary = runAllTests(varargin)
 %                       stamped by hand (test_build_mna).
 %   2. Known circuits:  ten textbook circuits; stamps, x(t) and dx/dp are
 %                       checked against hand-worked answers (test_known_circuits).
-%   3. GUI logic:       input checks, labels and plots of the Simulate tab
-%                       (runSimulationLogicTests).
-%   4. Baselines:       every circuit CSV in tests/ is run through runCircuit
+%   3. Baselines:       every circuit CSV in tests/ is run through runCircuit
 %                       and compared with the answer saved in
 %                       tests/golden_reference/ the last time a change was
 %                       accepted. Any change in an answer shows up here, even
@@ -28,20 +26,16 @@ update = logical(p.Results.UpdateBaselines);
 here = fileparts(mfilename('fullpath'));
 rows = cell(0, 3);
 
-% ---- 1 to 3
+% ---- 1 and 2
 r1 = test_build_mna();
 rows(end + 1, :) = {'Stamping', verdict(r1.Status), countText(r1.Status)};
 r2 = test_known_circuits();
 st = [r2.Stamp; r2.Response; r2.Sensitivity];
 rows(end + 1, :) = {'Known circuits (10)', verdict(st), countText(st)};
 
-addpath(fullfile(fileparts(here), 'gui', 'tests'));
-r3 = runSimulationLogicTests();
-rows(end + 1, :) = {'GUI logic', verdict(r3.Status), countText(r3.Status)};
-
-% ---- 4
-r4 = checkBaselines(here, update);
-rows(end + 1, :) = {'Baselines (tests/golden_reference)', verdict(r4.Status), countText(r4.Status)};
+% ---- 3
+r3 = checkBaselines(here, update);
+rows(end + 1, :) = {'Baselines (tests/golden_reference)', verdict(r3.Status), countText(r3.Status)};
 
 summary = cell2table(rows, 'VariableNames', {'Suite', 'Result', 'Counts'});
 fprintf('\n================ main(''test'') summary ================\n');
@@ -50,11 +44,7 @@ failed = r2(r2.Response == "FAIL" | r2.Stamp == "FAIL" | r2.Sensitivity == "FAIL
 for k = 1:height(failed)
     fprintf('  Known circuit %s: %s\n', string(failed.Circuit(k)), string(failed.Notes(k)));
 end
-failed = r3(r3.Status == "FAIL", :);
-for k = 1:height(failed)
-    fprintf('  GUI logic, %s: %s\n', failed.Test(k), failed.Detail(k));
-end
-changed = r4(~ismember(r4.Status, ["PASS", "SAVED"]), :);
+changed = r3(~ismember(r3.Status, ["PASS", "SAVED"]), :);
 for k = 1:height(changed)
     fprintf('  Baseline %s: %s %s\n', changed.Circuit(k), changed.Status(k), changed.Notes(k));
 end

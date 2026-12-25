@@ -67,7 +67,7 @@ end
 
 
 function ref = lashaReference(k)
-% Copied from testRun.mlx, the worked examples of Lasha's first solver (in git history),
+% Copied from +solver/RoughBuild/testRun.mlx, Lasha's worked examples,
 % with the source in Paths 0 and 1 changed from sin(t) to a constant 6 V.
 switch k
     case 0

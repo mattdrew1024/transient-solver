@@ -34,18 +34,17 @@ The solver works on `d/dt q(x,p) + f(x,p) + b(t) = 0`, the form used in the TADs
 
 | Folder | What's in it |
 | --- | --- |
-| `gui/` | Circuit Inspector app; writes the circuit CSV and has the Simulate tab (see `gui/README.md`) |
+| `gui/` | Circuit Inspector app; writes the circuit CSV (see `gui/README.md`) |
 | `pipeline/` | `runCircuit`, `readCircuitTable`, `showResults` |
-| `+solver/` | `build_mna` and the solver, in `TADsens_Full_Direct_Solver_Explained/` |
+| `+solver/` | `build_mna`, and the solver in `TADsens_Full_Direct_Solver_Explained/` (`RoughBuild/` is Lasha's first solver, no longer used by the pipeline) |
 | `tests/` | `runAllTests`, saved test circuits (`tests/circuits/`) and baselines (`tests/golden_reference/`) |
 
 ## Tests
 
-`main('test')` runs four suites:
+`main('test')` runs three suites:
 
 1. **Stamping:** `solver.build_mna` against four circuits stamped by hand.
 2. **Known circuits:** ten textbook circuits with hand-worked answers (`tests/circuits/known/README.md`).
-3. **GUI logic:** input checks, labels and plots of the Simulate tab.
-4. **Baselines:** every CSV under `tests/` is re-solved and compared with its saved answer. Any change shows up as CHANGED.
+3. **Baselines:** every CSV under `tests/` is re-solved and compared with its saved answer. Any change shows up as CHANGED.
 
 If a change is meant to alter an answer, update the baselines in their own pull request with `main('test', 'UpdateBaselines', true)`, and say why.
