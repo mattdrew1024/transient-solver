@@ -49,7 +49,7 @@ function dae = construct_dae(model, options)
     end
     validateattributes(model.n, {'numeric'}, {'scalar','real','finite','integer','positive'});
     n = double(model.n);
-    validateattributes(model.p, {'numeric'}, {'vector','real','finite','nonempty'});
+    validateattributes(model.p, {'numeric'}, {'real','finite'});   % may be empty
     p = double(model.p(:));
     np = numel(p);
     validateattributes(model.x0, {'numeric'}, {'vector','real','finite','numel',n});
@@ -209,13 +209,13 @@ end
 % HELPER 7: Numerically compare supplied Jacobians to central differences.
 function verifyJacobian(fun,x,p,t,J,wrt,relativeStep,tolerance,name)
     if strcmp(wrt,'x')
-        values=x;
+        values=x; smallest=1;     % a voltage or current is often exactly 0
     else
-        values=p;
+        values=p; smallest=1e-8;
     end
     numerical=zeros(size(J));
     for j=1:numel(values)
-        delta=relativeStep*max(1e-8,abs(values(j)));
+        delta=relativeStep*max(smallest,abs(values(j)));
         plus=values; minus=values;
         plus(j)=plus(j)+delta;
         minus(j)=minus(j)-delta;
