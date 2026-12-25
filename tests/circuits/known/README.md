@@ -3,8 +3,8 @@
 Ten textbook circuits, easiest first, in the one-CSV format that `build_mna` reads.
 Each one has an answer you can work out by hand. That lets one test check both halves of the pipeline:
 
-1. **Stamping:** `build_mna(csv)` must give exactly the matrices below. They were stamped by hand, the same way Lasha typed the Path 0–3 inputs in `testRun.mlx`.
-2. **Solving:** `runSolver` must reproduce the known response x(t), and the known sensitivities dx/dp where there are any.
+1. **Stamping:** `build_mna(csv)` must give a model that matches the matrices below, which were stamped by hand.
+2. **Solving:** the solver, through `runCircuit`, must reproduce the known response x(t), and the known sensitivities dx/dp where there are any.
 
 `main('test')` runs them together with every other saved test. To run only these, with the project open:
 
@@ -19,7 +19,8 @@ The hand-stamped matrices and known answers live in `tests/knownCircuits.m`. Thi
 
 - **Unknowns:** x = [node voltages n1, n2, …; voltage-source currents; inductor currents], in that order. Branch currents are numbered in the order their rows appear in the CSV.
 - **Source current sign:** `i(V1)` is the current flowing *into* the source's + terminal from the circuit. A source delivering power therefore has a **negative** current: −2 mA means 2 mA flows out of the + terminal.
-- **Sensitivity parameters:** for a resistor, the parameter is the conductance g = 1/R, as in Lasha's examples. For C and L it is the value itself.
+- **Sensitivity parameters:** for a resistor, the hand-worked answers use the conductance g = 1/R. The solver uses p = R, so the tests convert them with `paramScale` (d/dR = −1/R² · d/dg). For C and L the parameter is the value itself.
+- **Path:** 0 = linear, no C or L; 1 = nonlinear, no C or L; 2 = linear with C or L; 3 = nonlinear with C or L.
 - **Time scaling:** values are scaled so every time constant is 1 s (1 kΩ with 1 mF, 10 Ω with 10 H). The step sizes h = 1/64 and 1/256 are exact binary fractions, so `time/h` is always a whole number.
 - **Accuracy:** backward Euler is first-order, so the transient checks allow an error of about 2× what h = 1/64 actually produces (about 0.3% of the signal). The DC checks (Paths 0 and 1) are exact, to Newton's tolerance.
 
@@ -163,8 +164,6 @@ R1,R,n1,0,1000,,,,,,,,
 
 **Known answer:** v(n1) = 5·e^−t.
 
-runSolver has no x0 input yet, so the test only checks the stamping (including x0). It will solve this circuit automatically once runSolver takes x0 as a 12th input.
-
 ## 06 RL step (medium, Path 2, inductor)
 
 ```
@@ -252,9 +251,9 @@ dFdx = { e2*e2',  @(vH,vL) Is/Vt*exp((vH-vL)/Vt),  [2 0] }
 - (5 − v)/R = Is·(e^(v/Vt) − 1) is solved with `fzero`, giving v(n2) ≈ **0.6925 V** and I ≈ **4.31 mA**.
 - dv/dg = (V − v)/(g + I_D′(v)).
 
-**This is the hardest test for Newton's method.** It starts from x = 0, where the diode is off. The first step therefore jumps the diode to nearly 5 V, where e^(5/0.026) is enormous. Plain Newton then walks back down by only about one Vt per iteration, which takes far more than 20 iterations.
+**This is the hardest test for Newton's method.** It starts from x = 0, where the diode is off. The first step therefore jumps the diode to nearly 5 V, where e^(5/0.026) is enormous. Plain Newton then walks back down by only about one Vt per iteration, which takes about 170 iterations.
 
-SPICE solves this with *junction voltage limiting*: it caps how far a diode voltage may move in one Newton step. If this test fails with "Does not converge", that is the reason.
+The solver halves a Newton step that makes the residual worse, so it copes. `build_mna`'s own starting-point search does not yet, and stops with "Could not find a consistent starting point".
 
 ## 10 RC charging clamped by a diode (hardest, Path 3)
 
@@ -269,5 +268,3 @@ lnth = [3 1], path = 3
 **Known answer:**
 - **Early:** while the diode is still off (t ≤ 0.1 s), C1 charges like plain RC, 5(1 − e^−t).
 - **Final:** it settles at the circuit 09 operating point, 0.6925 V, and dv/dg matches circuit 09.
-
-The capacitor keeps the voltage from jumping, so each Newton solve starts close to its answer. That's why Path 3 can handle the diode even if Path 1 can't.

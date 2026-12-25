@@ -21,8 +21,7 @@ codegen/
 *.sdi
 
 # Local Simulation Outputs (do not commit massive waveform dumps)
-results/*
-!results/.gitkeep
+results/
 *.mat
 !tests/golden_reference/*.mat
 

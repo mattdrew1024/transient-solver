@@ -11,13 +11,10 @@ function results = test_known_circuits(which)
 %     2. Response:    Evan's solver, through runCircuit, must give the known
 %                     circuit response x(t).
 %     3. Sensitivity: and the known dx/dp. The known answers are written for
-%                     p = 1/R; paramScale converts them when build_mna uses
-%                     p = R, so the test works with either choice.
+%                     g = 1/R; paramScale converts them to build_mna's p = R.
 %
-%   Needs solver.build_mna and Evan's solver (+solver/TADsens_Full_Direct_
-%   Solver_Explained) on the path: open transient-solver.prj. The hand
-%   stamps in knownCircuits use p = L for inductors and put voltage-source
-%   currents before inductor currents, the same as build_mna.
+%   Open transient-solver.prj first. The hand stamps in knownCircuits put
+%   voltage-source currents before inductor currents, the same as build_mna.
 
 circuits = knownCircuits();
 if nargin >= 1 && ~isempty(which)
@@ -77,10 +74,8 @@ end
 % ======================================================================
 
 function [x, M, t, err] = solve(file, c)
-% Solve through runCircuit, the same pipeline main and the GUI's Run panel use.
-% runCircuit picks Evan's solver because build_mna returns his model format.
+% Solve through runCircuit, the same pipeline main uses.
 r = runCircuit(file, 'h', c.h, 'time', c.time);
-close all
 x = r.x; M = r.M; t = r.t; err = "";
 if ~r.ok
     err = string(r.error.message);
@@ -111,8 +106,7 @@ end
 end
 
 function [status, note] = checkSensitivity(M, t, c, scale)
-% The known answers are d/dg for resistors; scale(j) turns them into d/dp
-% for build_mna's parameter (paramScale).
+% The known answers are d/dg for resistors; scale turns them into d/dR (paramScale).
 bad = {};
 worst = {};
 for k = 1:numel(c.sens)
@@ -120,8 +114,7 @@ for k = 1:numel(c.sens)
     cols = pickColumns(t, s.window);
     expected = scale(s.param)*s.fun(t(cols));
     got = M{s.param}(s.row, cols);
-    scale = max(abs(expected));
-    rel = max(abs(got - expected)) / max(scale, eps);
+    rel = max(abs(got - expected)) / max(max(abs(expected)), eps);
     if rel > s.relTol
         bad{end + 1} = sprintf('%s: off by %.2g%% (allowed %.2g%%)', ...
             s.label, 100*rel, 100*s.relTol); %#ok<AGROW>

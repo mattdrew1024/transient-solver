@@ -9,8 +9,7 @@ function results = test_build_mna()
 %   (compareModelInputs checks q, f, b, C, G, Sq, Sf and x0). Then the same
 %   circuits with parts wired backwards (NodePos = ground) must give the
 %   same model. All four circuits use a constant 6 V source. The hand
-%   stamps take p = 1/R for resistors; paramScale converts them when
-%   build_mna uses p = R.
+%   stamps use 1/R for resistors; paramScale converts them to p = R.
 
 here = fileparts(mfilename('fullpath'));
 tol = 1e-9;
@@ -39,7 +38,7 @@ flips = {0, 'R2', '', ''; 3, 'NL1', '-(v.^2)', '-2*v'; 3, 'C1', '', ''};
 for f = 1:size(flips, 1)
     k = flips{f, 1};
     csv = fullfile(here, 'circuits', 'lasha', sprintf('lasha_path%d.csv', k));
-    T = readtable(csv, setvartype(detectImportOptions(csv, 'FileType', 'text'), 'string'));
+    T = readCircuitTable(csv);
     r = find(T.Designator == flips{f, 2});
     [T.NodePos(r), T.NodeNeg(r)] = deal(T.NodeNeg(r), T.NodePos(r));
     if ~isempty(flips{f, 3})
@@ -48,7 +47,6 @@ for f = 1:size(flips, 1)
     end
     ref = lashaReference(k);
     try
-        T = readCircuitTable(T);
         model = solver.build_mna(T);
     catch ME
         rows(end + 1, :) = {k, "FAIL", sprintf('%s wired backwards: solver.build_mna failed: %s', ...
@@ -69,7 +67,7 @@ end
 
 
 function ref = lashaReference(k)
-% Copied from +solver/solver_LashaVersion/testRun.mlx (active lines only),
+% Copied from +solver/RoughBuild/testRun.mlx, Lasha's worked examples,
 % with the source in Paths 0 and 1 changed from sin(t) to a constant 6 V.
 switch k
     case 0

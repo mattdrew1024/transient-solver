@@ -4,18 +4,15 @@ function summary = runAllTests(varargin)
 %   summary = runAllTests()
 %   summary = runAllTests('UpdateBaselines', true)   % accept the current answers
 %
-%   1. Stamping vs Lasha:  solver.build_mna's model (for Evan's solver) against the
-%                          four circuits typed by hand
-%                          in testRun.mlx (test_build_mna).
-%   2. Known circuits:     ten textbook circuits; stamps, x(t) and dx/dp are
-%                          checked against hand-worked answers, solved with
-%                          Evan's solver
-%                          (test_known_circuits).
-%   3. Baselines:          every circuit CSV in tests/ is run through
-%                          runCircuit and compared with the answer saved in
-%                          tests/golden_reference/ the last time a change
-%                          was accepted. Any change in an answer shows up
-%                          here, even for circuits without a known answer.
+%   1. Stamping:        solver.build_mna's model against four circuits
+%                       stamped by hand (test_build_mna).
+%   2. Known circuits:  ten textbook circuits; stamps, x(t) and dx/dp are
+%                       checked against hand-worked answers (test_known_circuits).
+%   3. Baselines:       every circuit CSV in tests/ is run through runCircuit
+%                       and compared with the answer saved in
+%                       tests/golden_reference/ the last time a change was
+%                       accepted. Any change in an answer shows up here, even
+%                       for circuits without a known answer.
 %
 %   Rule (workflow doc, section 6): run this before opening a pull request
 %   and paste the summary into the PR. Update the baselines only on purpose,
@@ -31,7 +28,7 @@ rows = cell(0, 3);
 
 % ---- 1 and 2
 r1 = test_build_mna();
-rows(end + 1, :) = {'Stamping vs Lasha (testRun.mlx)', verdict(r1.Status), countText(r1.Status)};
+rows(end + 1, :) = {'Stamping', verdict(r1.Status), countText(r1.Status)};
 r2 = test_known_circuits();
 st = [r2.Stamp; r2.Response; r2.Sensitivity];
 rows(end + 1, :) = {'Known circuits (10)', verdict(st), countText(st)};

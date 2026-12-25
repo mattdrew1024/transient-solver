@@ -8,7 +8,7 @@ Open `transient-solver.prj` in MATLAB R2026b, then:
 
 ```matlab
 main                            % Circuit Inspector + Run panel
-main('tests/test_linear_RC.csv') % solve a circuit CSV and plot it
+main('tests/circuits/known/04_rc_charging.csv')  % solve a circuit CSV and plot it
 main('test')                    % run every saved test (do this before a pull request)
 main(..., 'h', 1e-5, 'time', 5e-3)   % time step and end time in s (default: automatic)
 ```
@@ -25,23 +25,25 @@ The results appear as plots, and as the variable `results` in the workspace.
 ```
 main ──> CircuitInspectorApp (gui/)        pick and inspect a .slx model
      └─> runCircuit (pipeline/)            circuit table -> results
-           ├─ solver.build_mna (+solver/)  circuit table -> mna struct      [integration]
-           └─ runSolver (+solver/...)      mna -> t, x, M                   [math]
+           ├─ solver.build_mna (+solver/)  circuit table -> model           [integration]
+           └─ run_tadsens_direct (Evan's)  model -> t, x, M = dx/dp         [math]
      └─> showResults (pipeline/)           labelled plots and a printed summary
 ```
+
+The solver works on `d/dt q(x,p) + f(x,p) + b(t) = 0`, the form used in the TADsens paper. Each sensitivity is with respect to the part's own value: `p = R`, `C` or `L`.
 
 | Folder | What's in it |
 | --- | --- |
 | `gui/` | Circuit Inspector app; writes the circuit CSV (see `gui/README.md`) |
 | `pipeline/` | `runCircuit`, `readCircuitTable`, `showResults` |
-| `+solver/` | the math team's solvers |
+| `+solver/` | `build_mna`, and the solver in `TADsens_Full_Direct_Solver_Explained/` (`RoughBuild/` is Lasha's first solver, no longer used by the pipeline) |
 | `tests/` | `runAllTests`, saved test circuits (`tests/circuits/`) and baselines (`tests/golden_reference/`) |
 
 ## Tests
 
 `main('test')` runs three suites:
 
-1. **Stamping vs Lasha:** `solver.build_mna` against the four circuits in `testRun.mlx`.
+1. **Stamping:** `solver.build_mna` against four circuits stamped by hand.
 2. **Known circuits:** ten textbook circuits with hand-worked answers (`tests/circuits/known/README.md`).
 3. **Baselines:** every CSV under `tests/` is re-solved and compared with its saved answer. Any change shows up as CHANGED.
 
