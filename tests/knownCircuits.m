@@ -7,15 +7,13 @@ function circuits = knownCircuits()
 %     id, file, title, level, about   what the circuit is
 %     h, time                         solver step and end time
 %     ref                             the solver inputs, stamped BY HAND in
-%                                     Lasha's G/C/B format (compareModelInputs
+%                                     G/C/B format (compareModelInputs
 %                                     checks build_mna's model against it)
 %     checks                          known responses x(t), from circuit theory
 %     sens                            known sensitivities dx/dp(t)
-%     needsX0                         true if the circuit starts from an IC
-%                                     (information only: Evan's solver takes x0)
 %
 %   The references are written out here independently of build_mna, the
-%   same way Lasha typed the Path 0-3 inputs in testRun.mlx. Unknowns are
+%   same way as lashaReference in test_build_mna. Unknowns are
 %   x = [node voltages n1, n2, ...; V-source currents; inductor currents],
 %   and a V-source current is the current flowing INTO its + terminal from
 %   the circuit (so a source delivering power has a negative current).
@@ -137,7 +135,6 @@ c.ref.path = 2;
 c.ref.x0 = 5;
 c.ref.names = {'v(n1)'};
 c.checks = chk(1, 'v(n1) = 5 e^-t', @(t) 5*e(t), 0.03);
-c.needsX0 = true;
 circuits = [circuits, c];
 
 % ---------------------------------------------------------------- 06
@@ -279,7 +276,6 @@ c.checks = chk(1, '', @(t) 0*t, 0);
 c.checks(:) = [];
 c.sens = sen(1, 1, '', @(t) 0*t, 0);
 c.sens(:) = [];
-c.needsX0 = false;
 end
 
 function s = chk(row, label, fun, tol, window)

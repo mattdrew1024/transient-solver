@@ -9,12 +9,12 @@ function figs = showResults(results, varargin)
 %       (bar charts instead when the circuit has no C or L, since the DC
 %       answer is the same at every time);
 %     - "What if a part is 1% bigger?": for every sensitivity parameter, how
-%       much each node voltage changes when that part's value (R, C or L
-%       itself, not 1/R) is increased by 1%. Positive means the voltage goes
+%       much each node voltage changes when that part's value is
+%       increased by 1%. Positive means the voltage goes
 %       up. This is the "volts per percent" view used in the adjoint
 %       sensitivity paper (Fig. 2), and needs no maths to read.
-%   'Sensitivity', 'raw' plots the solver's dx/dp instead (for R, p = 1/R),
-%   which is what results.M holds.
+%   'Sensitivity', 'raw' plots the solver's dx/dp instead, which is what
+%   results.M holds.
 %
 %   Curves are labelled v(n2), i(L1), R1, ... (never X1, X2).
 %   Returns the figure handles (empty if the run failed).
@@ -43,7 +43,7 @@ end
 
 names = string(results.names);
 isV = startsWith(names, "v(");
-dc = results.mna.path < 2;
+dc = results.isDC;
 final = results.x(:, end);
 fprintf('  h = %.4g s, end time = %.4g s, %d unknowns, %d sensitivity parameters\n', ...
     results.options.h, results.options.time, numel(names), numel(results.params));
@@ -104,14 +104,9 @@ title(tl, sprintf('%s: change in each voltage when one part is made 1%% bigger',
 subtitle(tl, 'Positive: the voltage goes up.  Negative: it goes down.  Zero: that part has no effect then.');
 rows = find(isV);
 for k = 1:numel(results.params)
-    [d, value, unit, ok] = partValue(results, k);
+    [d, value, unit] = partValue(results, k);
     ax = nexttile(tl);
-    if ~ok
-        text(ax, 0.5, 0.5, sprintf('No value found for %s', d), 'HorizontalAlignment', 'center');
-        axis(ax, 'off');
-        continue
-    end
-    dV = percentChange(results, k, value);
+    dV = results.M{k}*value/100;
     % Leave out voltages this part never changes (e.g. a node held by a
     % source), and say so under the panel title.
     moves = rows(max(abs(dV(rows, :)), [], 2) > 1e-12*max(1, max(abs(dV(:)))));
@@ -140,9 +135,8 @@ function printPercentSummary(results, names, isV, dc)
 % One line per part: the biggest change it causes, and when.
 fprintf('  If one part is made 1%% bigger:\n');
 for k = 1:numel(results.params)
-    [d, value, unit, ok] = partValue(results, k);
-    if ~ok, continue, end
-    dV = percentChange(results, k, value);
+    [d, value, unit] = partValue(results, k);
+    dV = results.M{k}*value/100;
     dV(~isV, :) = 0;
     [m, idx] = max(abs(dV(:)));
     if m == 0
@@ -160,32 +154,11 @@ for k = 1:numel(results.params)
 end
 end
 
-function dV = percentChange(results, k, value)
-% The solver's parameter is p = 1/R for a resistor and p = 1/L for an
-% inductor when its label starts with "1/", else the value itself.
-%   value itself:  dx per 1% of X = (X/100) dx/dX
-%   p = 1/X:       dx/dX = -dx/dp / X^2, so dx per 1% = -(1/(100 X)) dx/dp
-if startsWith(results.params{k}, '1/')
-    dV = -results.M{k}/(100*value);
-else
-    dV = results.M{k}*value/100;
-end
-end
-
-function [d, value, unit, ok] = partValue(results, k)
-d = erase(string(results.params{k}), "1/");
-T = results.circuit;
-row = find(T.Designator == d, 1);
-value = NaN;
-unit = '';
-ok = false;
-if isempty(row), return, end
-value = str2double(T.Value(row));
+function [d, value, unit] = partValue(results, k)
+d = results.params{k};
+value = results.model.p(k);
 units = struct('R', 'Ω', 'C', 'F', 'L', 'H');
-type = char(upper(T.Type(row)));
-if isfield(units, type), unit = units.(type); end
-ok = isfinite(value) && value ~= 0;
-d = char(d);
+unit = units.(upper(results.circuit.Type(results.circuit.Designator == d)));
 end
 
 function fig = rawFigure(results, name, names, dc)
