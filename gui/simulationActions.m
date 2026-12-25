@@ -2,7 +2,7 @@ function simulationActions(action, app)
 %SIMULATIONACTIONS  Manage the Simulate and Results tabs.
 %   Actions: setup, reset, refresh, run, plot, exportPlot, exportData.
 %   Controls and results are stored in ResultsTabGroup.UserData.
-%   Validation and solver calls are handled by solveCircuit.
+%   solveCircuit checks the inputs and runs the solver.
 
 try
     switch char(action)
@@ -48,8 +48,8 @@ place(uilabel(g, 'Text', 'Time step h (s):'), 1, 1);
 ui.StepField = place(uieditfield(g, 'text'), 1, 2);
 place(uilabel(g, 'Text', 'Stop time (s):'), 2, 1);
 ui.StopField = place(uieditfield(g, 'text'), 2, 2);
-place(uilabel(g, 'Text', 'Solver path (automatic):'), 3, 1);
-ui.PathLabel = place(uilabel(g, 'Text', '-', 'WordWrap', 'on'), 3, 2);
+place(uilabel(g, 'Text', 'Circuit:'), 3, 1);
+ui.KindLabel = place(uilabel(g, 'Text', '-', 'WordWrap', 'on'), 3, 2);
 place(uilabel(g, 'Text', 'Sensitivities dx/dp for:'), 4, 1);
 ui.SensLabel = place(uilabel(g, 'Text', '-', 'WordWrap', 'on'), 4, 2);
 ui.StatusLabel = place(uilabel(g, 'WordWrap', 'on', 'VerticalAlignment', 'top'), 5, [1 2]);
@@ -102,11 +102,11 @@ if ~hasUi(app)
     return
 end
 ui = getUi(app);
-ui.PathLabel.Text = '-';
+ui.KindLabel.Text = '-';
 ui.SensLabel.Text = '-';
 ui.RunButton.Enable = 'off';
 ui.StatusLabel.Text = ['Select and inspect a model, then enter a time step and a stop time. ' ...
-    'Stop time / time step must be a whole number. The solver starts at t = 0 from zero initial conditions.'];
+    'Stop time / time step must be a whole number. The solver starts at t = 0 from the IC values.'];
 clearResults(app, 'No results yet');
 end
 
@@ -124,7 +124,7 @@ cla(ui.Axes);
 title(ui.Axes, message);
 end
 
-% After an inspection: show the solver path and which parameters get sensitivities.
+% After an inspection: show the kind of circuit and which parameters get sensitivities.
 function refresh(app)
 if ~hasUi(app)
     return
@@ -137,39 +137,38 @@ end
 showCircuitInfo(app, app.NetlistTable.Data);
 end
 
-% Path, sensitivities and the Run button for the table as it is now.
+% Kind of circuit, sensitivities and the Run button for the table as it is now.
 function ok = showCircuitInfo(app, T)
 ui = getUi(app);
 ok = false;
 if ~ismember('Type', T.Properties.VariableNames) || height(T) == 0
-    ui.PathLabel.Text = 'unavailable';
+    ui.KindLabel.Text = 'unavailable';
     ui.StatusLabel.Text = 'The Netlist tab has no circuit rows.';
     return
 end
-[path, reason] = suggestSolverPath(T);
-ui.PathLabel.Text = reason;
+ui.KindLabel.Text = circuitKind(T);
 sens = sensitivityParts(T);
 if isempty(sens)
     ui.SensLabel.Text = 'none (type 1 in the Sensitivity column of the Netlist tab for the parts you want)';
 else
     ui.SensLabel.Text = strjoin(sens, ', ');
 end
-status = '';
-[backendOk, backendMsg] = solverBackend().check();
-if ~backendOk
-    status = ['Solver backend not available: ' backendMsg ' '];
-end
 cls = app.Report.Summary.Classification{1};
-if ~ismember(cls, {'LINEAR_CANDIDATE', 'NONLINEAR_COMPONENTS_PRESENT'})
-    status = ['The inspector classification is ' cls '; see the Warnings tab. '];
+if ismember(cls, {'LINEAR_CANDIDATE', 'NONLINEAR_COMPONENTS_PRESENT'})
+    ui.StatusLabel.Text = '';
+else
+    ui.StatusLabel.Text = ['The inspector classification is ' cls '; see the Warnings tab.'];
 end
-if any(path == [1 3])
-    status = [status 'This circuit is nonlinear and build_mna has no NL support yet, so it cannot be run.'];
-elseif backendOk
-    ui.RunButton.Enable = 'on';
-    ok = true;
+ui.RunButton.Enable = 'on';
+ok = true;
 end
-ui.StatusLabel.Text = status;
+
+function txt = circuitKind(T)
+types = upper(string(T.Type));
+linearity = {'Linear', 'Nonlinear'};
+storage = {'no capacitor or inductor (DC)', 'with a capacitor or inductor'};
+txt = sprintf('%s, %s', linearity{any(types == "NL") + 1}, ...
+    storage{any(types == "C" | types == "L") + 1});
 end
 
 function sens = sensitivityParts(T)
@@ -212,13 +211,9 @@ ui.ExportDataButton.Enable = 'on';
 plotResult(app);
 app.ResultsTabGroup.SelectedTab = ui.ResTab;
 
-msgs = {sprintf('Ran %s', res.reason)
-    sprintf('%d unknowns, %d time points, h = %g s, stop time = %g s.', ...
+msgs = {sprintf('%d unknowns, %d time points, h = %g s, stop time = %g s.', ...
     size(res.x, 1), size(res.x, 2), h, stopTime)};
 msgs = [msgs; res.notes(:)];
-if res.path >= 2 && ~isempty(res.params)
-    msgs{end + 1} = 'dx/dp for circuits with a capacitor or inductor is unverified (the solver team marks that step unfinished).';
-end
 app.MessagesTextArea.Value = msgs;
 end
 
@@ -289,8 +284,7 @@ if fid < 0
     error('simulationActions:exportNotes', 'Could not write result notes alongside the export.');
 end
 cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
-fprintf(fid, 'Backend: %s\nMock: %d\nRequested step: %.17g s\nRequested stop: %.17g s\nLast returned time: %.17g s\n', ...
-    res.backend, res.isMock, res.h, res.stop, res.t(end));
+fprintf(fid, 'Time step: %.17g s\nStop time: %.17g s\n', res.h, res.stop);
 for k = 1:numel(res.notes)
     fprintf(fid, '%s\n', res.notes{k});
 end

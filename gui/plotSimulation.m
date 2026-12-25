@@ -26,17 +26,7 @@ grid(ax, 'on');
 xlabel(ax, 't (s)');
 ylabel(ax, axisLabel(view, unit(idx)), 'Interpreter', 'none');
 
-ttl = sprintf('Solver path %d, h = %g s', res.path, res.h);
-if ~res.isMock && res.path >= 2
-    ttl = sprintf('Path %d | partial output to %.6g s', res.path, res.t(end));
-    if ~strcmp(view, 'x(t)')
-        ttl = [ttl ' | unverified sensitivity'];
-    end
-end
-if res.isMock
-    ttl = ['MOCK DATA (test only) - ' ttl];
-end
-title(ax, ttl, 'Interpreter', 'none');
+title(ax, sprintf('h = %g s', res.h));
 
 if isempty(idx)
     legend(ax, 'off');
